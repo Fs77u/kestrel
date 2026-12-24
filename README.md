@@ -13,9 +13,9 @@ Kestrel is one small program that sits in the notification area. You can use it 
 
 ## Set up
 
-You need Windows and [Claude Code](https://code.claude.com/docs), signed in. No API key is needed; it uses your Claude plan's allowance.
+You need 64-bit Windows (tested on Windows 11 only) and [Claude Code](https://code.claude.com/docs), signed in. No API key is needed; it uses your Claude plan's allowance.
 
-There is no ready-made download. Build it from source with the compiler that comes with Windows:
+There is no ready-made download. Build it from source with `csc.exe` from .NET Framework 4, which comes with Windows. The build downloads nothing:
 
 ```powershell
 git clone https://github.com/Fs77u/kestrel
@@ -30,6 +30,8 @@ To use it from Claude Code, run this once with your own path, then open a new se
 claude mcp add --scope user kestrel -- C:\path\to\kestrel\kestrel.exe --mcp
 ```
 
+To quit, right-click the icon in the notification area. To remove Kestrel, run `claude mcp remove kestrel` if you added it, then delete the folder. It doesn't add itself to startup.
+
 ## Use
 
 1. Type a request in the bar and press Enter.
@@ -40,7 +42,7 @@ claude mcp add --scope user kestrel -- C:\path\to\kestrel\kestrel.exe --mcp
 |---|---|
 | Ctrl+Alt+Space | Shows or hides the bar |
 | Use the mouse or keyboard | Kestrel pauses, then resumes when you stop |
-| Esc, or **Stop** | Ends the task (Esc is ignored just after you type) |
+| Esc, or **Stop** | Ends the task (Esc is ignored for 1.5 seconds after you type) |
 | **EN** | Switches between English, Japanese, Chinese and Korean |
 | **Fast / Careful** | Switches between Claude Haiku and Claude Sonnet |
 
@@ -67,21 +69,23 @@ Time from sending the request to Claude saying it's done:
 | Complete a three-screen delivery form | 6.45 |
 | Find and match the last number in a manual | 6.63 |
 
-Measured on December 23, 2026, on one PC with purpose-built test pages. Each figure is from one or two runs. The build before that one got 24 of 27 right. These figures predate the plan step, and success in everyday apps has not been measured. Nothing here has been compared with other products.
+Measured on December 23, 2026, on one PC with purpose-built test pages. Each figure is from one or two runs. The build before that one got 24 of 27 right. These figures predate the plan step, and success in everyday apps has not been measured. On December 24, the current build got all nine right in one run each, taking between about 1.5 and 13 seconds. Nothing here has been compared with other products.
 
 ## Safety
 
 - Nothing is touched until you agree to the plan. With no answer for four minutes, it gives up without acting.
 - Sending, publishing, buying, deleting, account changes, consent, final confirmation and commands are allowed only if that kind was in the plan. Anything else is skipped and reported at the end. Your PC makes this check, separately from Claude.
-- The check covers the *kind* of step, judged from button names and on-screen text. It can miss things, and it doesn't verify recipients or amounts.
+- The check covers the *kind* of step, judged from button names and on-screen text. It can miss things.
+- In tasks with irreversible steps, Kestrel stops if a field changes between Claude reading it and the click, for example if a page swaps the recipient. It can't tell whether the original value was right, or catch a change made by the click itself.
 - Requests that spell out the action itself, such as "scroll down" or "click OK", run without a plan.
-- From Claude Code, apps not yet used in the task are blacked out in screenshots.
-- Password fields are never filled in. Apps listed under `privateApps` in `settings.json` are always blacked out.
-- `logs/kestrel.log` stays on your PC. It hides typed text but keeps your requests and the names of clicked buttons.
+- Text on a web page can try to give Claude instructions. The check above limits the damage but doesn't prevent this, so don't use Kestrel on pages you don't trust.
+- From Claude Code, apps not yet used in the task are blacked out in screenshots. From Kestrel's own bar they are not: everything visible is sent, including other tabs and notifications.
+- Password fields are never filled in. Apps listed under `privateApps` are always blacked out. Edit the list in `settings.json`, next to `kestrel.exe`, using process names without `.exe`, such as `"bitwarden"`, then restart Kestrel.
+- `logs/kestrel.log` stays on your PC. It hides typed text but keeps your requests and the names of clicked buttons. It is deleted at startup once it passes 2 MB.
 
 ## Limits
 
-It works on one monitor at a time and can't operate windows opened as administrator. Background windows support only basic clicks, typing and scrolling. Source comments, tests and the instructions sent to Claude are in Japanese.
+It works on one monitor at a time and can't operate windows opened as administrator. It can click the wrong one when several moving objects share the same color and size. Background windows support only basic clicks, typing and scrolling. Source comments, tests and the instructions sent to Claude are in Japanese.
 
 ## Development
 

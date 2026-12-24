@@ -55,12 +55,15 @@ namespace Kestrel
             return "\n動く物(速い順。\"動く物1\" と指せば、押す瞬間の位置を狙う):" + string.Join("", Last.Select(m => string.Format("\n動く物{0} {1} 中心{2},{3} 大きさ{4}x{5} 速さ{6}/秒 {7}", m.Id, Name(m.C), (int)(m.Mid.X * k), (int)(m.Mid.Y * k), (int)(m.Box.Width * k), (int)(m.Box.Height * k), (int)(m.Speed * k), Way(m))));
         }
         // 覚えた物を今の画面から探し直し、少し先の位置を返す
-        public Point? Aim(int id, Rectangle area)
+        public Point? Aim(int id, Rectangle area, out bool twin)
         {
+            twin = false; int doubt = 0;
             var w = Last.FirstOrDefault(m => m.Id == id); if (w == null) return null; double t0 = Eye.Now;
             while (Eye.Now - t0 < 1200)
             {
-                double s = Eye.Now; var hit = Find(area, 34).Where(m => Diff(m.C, w.C) < 70 && m.Box.Width < w.Box.Width * 1.8 && m.Box.Width > w.Box.Width * 0.5).OrderBy(m => Math.Abs(m.Speed - w.Speed)).FirstOrDefault();
+                double s = Eye.Now; var all = Find(area, 34).Where(m => Diff(m.C, w.C) < 70 && m.Box.Width < w.Box.Width * 1.8 && m.Box.Width > w.Box.Width * 0.5).OrderBy(m => Math.Abs(m.Speed - w.Speed)).ToList(); var hit = all.FirstOrDefault();
+                // 見分けの付かない相手がほかにもいるときは、速さがはっきり合う物が1つだけのときに限って狙う
+                if (hit != null && Last.Count(m => Diff(m.C, w.C) < 70 && m.Box.Width < w.Box.Width * 1.8 && m.Box.Width > w.Box.Width * 0.5) > 1 && (all.Count < 2 || Math.Abs(hit.Speed - w.Speed) > w.Speed * 0.25 || Math.Abs(all[1].Speed - w.Speed) < w.Speed * 0.25)) { if (++doubt > 5) { twin = true; return null; } continue; }
                 if (hit != null) { double lead = Math.Min(60, Eye.Now - s - 34 + 14) / 1000; return new Point((int)(hit.Mid.X + hit.Vx * lead), (int)(hit.Mid.Y + hit.Vy * lead)); }
             }
             return null;

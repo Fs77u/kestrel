@@ -70,6 +70,8 @@ namespace Kestrel
             if (stop()) return;
             Send(MoveTo(to)); if (Moved != null) Moved(to);
         }
+        // 同じ場所に居続けると「重ねた」と伝わらないので、1点だけ動かして戻す
+        public static void Nudge() { var p = Cursor(); Send(MoveTo(new Point(p.X + 1, p.Y))); Thread.Sleep(8); Send(MoveTo(p)); }
         public static Point Cursor() { POINT a; Native.GetCursorPos(out a); return new Point(a.X - Eye.Org.X, a.Y - Eye.Org.Y); }
         public static bool Held; public static void Button(bool down) { if (down == Held) { if (down) throw new OpError("ボタンはもう押している"); return; } Send(M(down ? 2u : 4u, 0, 0, 0)); Held = down; }
         // 修飾キーを押したまま動作する。例外が出ても必ず離す
