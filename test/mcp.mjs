@@ -20,6 +20,8 @@ const T={
  async reflex(){await call('act',{steps:[['focus','試験場']]},60);await call('reflex',{rules:[{if:[{color:'#ffd700',in:[280,130,760,330],min:200}],do:['click','match'],cooldown:400}],max:8,ms:8000},200)},
  async recipe(){await call('act',{steps:[['focus','試験場']]},60);await call('recipe',{do:'save',name:'試験登録',steps:[['focus','試験場'],['fill','氏名','{名前}'],['click','登録']]});await call('recipe',{do:'run',name:'試験登録',with:{名前:'再生 花子'}},200);await call('recipe',{do:'delete',name:'試験登録'});await call('task',{goal:'試験場の備考欄に「任せた」と入れて登録ボタンを押して'})},
  // 休止の試験: 眠っている間に変わった所を、起きたときに見落とさないか
+ // 回らない見出しを指しても、中の欄を最後まで回せるか
+ async roll(){await call('look',{},200);await call('act',{steps:[['scroll','利用の手引き','down','end']]},200);await call('act',{steps:[['scroll','利用の手引き','down','end']]},200)},
  // 動く的を20回押し、当たった数とずれを題名で報告させる
  async aim(){for(let i=0;i<20;i++){if(i%5==0)await call('look',{full:true},i?1:500);await call('act',{steps:[['click','動く物'+(i%3+1)]],view:'none'},90)}await call('look',{},120)},
  async nap(){await call('look',{},300);await new Promise(r=>setTimeout(r,20000));await call('look',{},900);await call('look',{},300)},

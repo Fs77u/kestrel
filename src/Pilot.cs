@@ -103,13 +103,13 @@ namespace Kestrel
         {
             double t0 = Eye.Now; OpsDone = 0; face.ClearMarks(); face.State("think"); Log.W("用件: " + goal);
             if (brain == null || !brain.Alive || brain.Model != Model || tongue != L.Code || brain.Turns > 60) { if (brain != null) { brain.Dispose(); brain = null; } Warm(); }
-            O.Forget(); O.Trace.Clear(); O.Named = ""; O.Typed = 0; O.Traceable = true; bool refused = false, look = false, bad = false; string head = "新しい用件: " + goal + "\n(" + L.T("nudge") + ")"; int stuck = 0; bool doubted = false, scolded = false, replan = O.Deal == null, asked = false; var tried = new List<string>(); 
+            O.Forget(); O.Trace.Clear(); O.Named = ""; O.Typed = 0; O.Traceable = true; bool refused = false, look = false, bad = false; string head = "新しい用件: " + goal + "\n(用件に答えが書いてある分は、まだ見えない次の画面の選択肢も名前で最後まで先に書く。最後は look ではなく check か done。" + L.T("nudge") + ")"; int stuck = 0; bool doubted = false, scolded = false, replan = O.Deal == null, asked = false; var tried = new List<string>(); 
             for (int turn = 1; turn <= 60; turn++)
             {
                 if (Guard.PrivateFront()) { End(L.T("private")); return; }
                 var box = new BlockingCollection<string>(); string error = null; dropping = false;
                 brain.Line = l => { if (!dropping) try { box.Add(l); } catch { } }; brain.End = e => { error = e; box.CompleteAdding(); };
-                SendView(head, look, turn == 1 || bad || AlwaysFull ? "full" : "auto"); bad = false; int ok = 0; string fail = null, final = null; look = false; double userAt = Watch.LastUser; var told = new StringBuilder();
+                SendView(head, look, turn == 1 || bad || AlwaysFull ? "full" : "auto"); bad = false; int ok = 0; string fail = null, final = null; look = false; double userAt = Watch.LastUser; var told = new StringBuilder(); int opsAt = OpsDone; bool passed = false;
                 foreach (var line in box.GetConsumingEnumerable())
                 {
                     if (Halt() || fail != null) continue;
@@ -128,9 +128,16 @@ namespace Kestrel
                             O.Agree(op.Length > 1 ? Convert.ToString(op[1]) : "", firm); replan = false; ok++; userAt = Eye.Now + 800; continue;      // 返事をした手がマウスから離れるまでは、割り込みと数えない
                         }
                         if (name == "look") { look = false; Log.W("続き: " + (op.Length > 1 ? op[1] : "")); told.Append("残り: ").Append(op.Length > 1 ? op[1] : ""); ok++; dropping = true; brain.Interrupt(); break; }
+                        if (name == "check")
+                        {   // うまくいった印が画面に出ていれば、Claude に見せ直さずに終える
+                            string bad1 = O.Complaint(), proof = null; bool saw = turn > 1 && OpsDone == opsAt;      // この応答で何も操作していなければ、Claude が届いた画面を見て判断している
+                            if (bad1 == null && !saw) { proof = O.Proof(4000); if (proof == null && O.Deal != null && O.Deal.Kinds.Count == 0 && O.LastOp != "drag" && Eye.AnyChange(O.Acted) && !O.Halt()) proof = "(文字の印は無いが、画面が変わりエラーも無い)"; } else if (saw && bad1 == null) proof = "(届いた画面で判断)";
+                            Log.W("手元の確認: " + (proof ?? (bad1 != null ? "エラー " + bad1 : "印なし"))); if (proof != null) { name = "done"; passed = true; }
+                            else { told.Append(bad1 != null ? "操作の後の画面に「" + bad1 + "」と出ている。原因を直して続ける" : "うまくいった印の文字は手元では見つからなかった。届いた画面で判断する"); ok++; dropping = true; brain.Interrupt(); break; }
+                        }
                         if (name == "done" && !doubted && O.LastOp == "click" && O.Acted > 0) { double w = Eye.Now; while (!Eye.AnyChange(O.Acted) && Eye.Now - w < 350) Thread.Sleep(8); if (!Eye.AnyChange(O.Acted)) { doubted = true; Log.W("差し戻し: 変化なし"); told.Append("最後のクリックの後、画面は何も変わっていない。届いた画面を見て、本当に済んだかを確かめる"); ok++; dropping = true; brain.Interrupt(); break; } }
                         // 押した結果として出た文字にエラーがあれば、完了とは認めない
-                        if (name == "done" && !scolded && O.Acted > 0) { string er = O.Complaint(); if (er != null) { scolded = doubted = true; Log.W("差し戻し: エラー表示 " + er); told.Append("done と書いたが、操作の後の画面に「").Append(er).Append("」と出ている。原因を直して続け、直せなければ ask"); ok++; dropping = true; brain.Interrupt(); break; } }
+                        if (name == "done" && !scolded && !passed && O.Acted > 0) { string er = O.Complaint(); if (er != null) { scolded = doubted = true; Log.W("差し戻し: エラー表示 " + er); told.Append("done と書いたが、操作の後の画面に「").Append(er).Append("」と出ている。原因を直して続け、直せなければ ask"); ok++; dropping = true; brain.Interrupt(); break; } }
                         if (name == "done" && !doubted) { string miss = Missing(goal); if (miss != null) { doubted = true; Log.W("差し戻し: " + miss + " / " + op[op.Length - 1]); told.Append("done と書いたが、用件の「").Append(miss).Append("」に当たる操作がまだ見当たらない。残っていれば続け、本当に済んでいれば done だけ書く"); ok++; dropping = true; brain.Interrupt(); break; } }
                         if (name == "done" || name == "ask") { final = op.Length > 1 ? Convert.ToString(op[1]) : ""; Log.W(name + ": " + final); break; }
                         string note = O.Do(name, op); if (note != null) told.Append(note).Append('\n');

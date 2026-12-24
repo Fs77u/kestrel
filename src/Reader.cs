@@ -253,6 +253,36 @@ namespace Kestrel
         }
         string lastText = "";
         // 範囲に重なる文字部品をそのまま読む(文字認識の読み違いがない)
+        // その向きにまだ回せる、いちばん広い欄
+        public Rectangle? Pane(IntPtr win, string dir)
+        {
+            bool side = dir == "left" || dir == "right", back = dir == "up" || dir == "left"; Rectangle? best = null;
+            var t = Task.Run(() =>
+            {
+                try
+                {
+                    foreach (AutomationElement e in AutomationElement.FromHandle(win).FindAll(TreeScope.Subtree, new PropertyCondition(AutomationElement.IsScrollPatternAvailableProperty, true)))
+                    {
+                        object p; if (!e.TryGetCurrentPattern(ScrollPattern.Pattern, out p)) continue; var c = ((ScrollPattern)p).Current; double at = side ? c.HorizontalScrollPercent : c.VerticalScrollPercent; if (!(side ? c.HorizontallyScrollable : c.VerticallyScrollable) || (back ? at <= 0.5 : at >= 99.5)) continue;
+                        var r = e.Current.BoundingRectangle; if (r.IsEmpty) continue; var b = Rectangle.Intersect(BoxOf(r), new Rectangle(0, 0, eye.W, eye.H)); if (b.Width < 40 || b.Height < 40) continue; if (best == null || b.Width * b.Height > best.Value.Width * best.Value.Height) best = b;
+                    }
+                }
+                catch (Exception e) { Log.W("  回せる欄: " + e.Message); }
+            });
+            return t.Wait(800) ? best : null;
+        }
+        // 範囲の中の文章と、その場所
+        public List<KeyValuePair<string, Rectangle>> Lines(IntPtr fg, Rectangle a)
+        {
+            var t = Task.Run(() =>
+            {
+                var l = new List<KeyValuePair<string, Rectangle>>(); var cr = new CacheRequest { TreeScope = TreeScope.Element, AutomationElementMode = AutomationElementMode.Full }; cr.Add(AutomationElement.NameProperty); cr.Add(AutomationElement.BoundingRectangleProperty);
+                try { using (cr.Activate()) foreach (AutomationElement e in AutomationElement.FromHandle(fg).FindAll(TreeScope.Subtree, new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text), new PropertyCondition(AutomationElement.IsOffscreenProperty, false))))
+                { var r = e.Cached.BoundingRectangle; if (r.IsEmpty) continue; var b = new Rectangle((int)r.X - Eye.Org.X, (int)r.Y - Eye.Org.Y, (int)r.Width, (int)r.Height); if (a.IntersectsWith(b)) l.Add(new KeyValuePair<string, Rectangle>(e.Cached.Name, b)); if (l.Count > 400) break; } } catch (Exception e) { Log.W("  部品の文字: " + e.Message); }
+                return l;
+            });
+            return t.Wait(600) ? t.Result : new List<KeyValuePair<string, Rectangle>>();
+        }
         public string Texts(IntPtr fg, Rectangle a)
         {
             try
