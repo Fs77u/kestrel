@@ -1,0 +1,10 @@
+# built or personal files
+*.exe
+*.mcpb
+settings.json
+recipes.json
+logs/
+work/
+site/
+mcpb/
+test/*.log

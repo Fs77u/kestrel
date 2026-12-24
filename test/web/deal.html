@@ -1,0 +1,2 @@
+<!DOCTYPE html><meta charset="utf-8"><title>試験場 合意</title><style>body{font:18px sans-serif;margin:30px}button,input{font:inherit;padding:8px 18px;margin:8px}</style>
+<h2>合意の試験</h2><label>メモ<input id="m" aria-label="メモ"></label><p><button onclick="o('送信した')">送信</button> <button onclick="o('消した')">削除</button> <button onclick="o('控えた')">控えを取る</button></p><p id="r">まだ何もしていない</p><script>const l=[];function o(s){l.push(s+(m.value?'('+m.value+')':''));r.textContent='記録: '+l.join('、');document.title='試験場 合意 '+l.join('、')}</script>

@@ -1,0 +1,3 @@
+<!DOCTYPE html><meta charset="utf-8"><title>試験場 長文</title><style>body{font:18px sans-serif;margin:30px}div,textarea{width:900px;min-height:120px;border:1px solid #888;margin:10px 0;font:inherit}</style>
+<h2>長文の入力</h2><label for="t">普通の欄</label><br><textarea id="t"></textarea><p id="l">装飾つきの欄</p><div id="d" contenteditable role="textbox" aria-label="装飾つきの欄"></div>
+<script>/* 反映が遅い装飾つきの欄: 打つたびに少し固まる */d.addEventListener('input',()=>{const t=performance.now();while(performance.now()-t<12);})</script>

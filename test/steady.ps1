@@ -1,0 +1,4 @@
+# 用件の間、バーが出入りする回数を数える(窓が見えているかだけを調べ、画面は写さない)
+param([int]$Sec=22)
+Add-Type 'using System;using System.Text;using System.Runtime.InteropServices;public class B{public delegate bool P(IntPtr h,IntPtr l);[DllImport("user32.dll")]public static extern bool EnumWindows(P p,IntPtr l);[DllImport("user32.dll")]public static extern bool IsWindowVisible(IntPtr h);[DllImport("user32.dll",CharSet=CharSet.Unicode)]public static extern int GetWindowText(IntPtr h,StringBuilder s,int n);public static bool Seen(){bool r=false;EnumWindows((h,l)=>{var s=new StringBuilder(64);GetWindowText(h,s,64);if(s.ToString()=="Kestrel"&&IsWindowVisible(h))r=true;return true;},IntPtr.Zero);return r;}}'
+$w=[Diagnostics.Stopwatch]::StartNew(); $was=$null; while($w.Elapsed.TotalSeconds -lt $Sec){ $v=[B]::Seen(); if($v -ne $was){ '{0:0.0}s {1}' -f $w.Elapsed.TotalSeconds,$(if($v){'shown'}else{'hidden'}); $was=$v }; Start-Sleep -Milliseconds 40 }

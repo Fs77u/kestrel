@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Kestrel: overview</title>
+<meta name="description" content="Type what you want, and Claude operates your Windows PC.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LINE+Seed+JP:wght@400;700;800&display=swap">
+<style>
+/* 構成: Taste Skill / 避けること: Hallmark / 角丸・線・動き: Jakub's Skills */
+:root{color-scheme:light dark;--face:"LINE Seed JP","Yu Gothic UI","Hiragino Sans",sans-serif;--mono:Consolas,ui-monospace,monospace;
+--wing:#e2662d;--wing2:#d25a23;--tip:#17181a;--eye:#ffd43b;--sheet:#fff;--sheetink:#17181a;--sheetline:#c9ccd1;--ao:#70b8ff;--barmute:#a3a8b0;--barbtn:#2e3135;--snow:#fff;--plate:#d5d9e0;
+--bg:light-dark(#fff,#1d1e21);--ink:light-dark(#17181a,#f1f2f4);--sub:light-dark(#50555d,#b3b8c0);--line:light-dark(#d9dce0,#3a3d42);--bar:light-dark(#17181a,#e6e8eb);--fast:light-dark(#d25a23,#f0804b);--focus:light-dark(#17181a,#ffd43b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{overflow-x:clip;scroll-padding-top:24px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 var(--face);overflow-x:clip;font-feature-settings:"palt";line-break:strict}
+h1,h2,h3,p,dl,dd,ol,ul,figure{margin:0;padding:0}ol,ul{list-style:none}
+h1,h2{font-weight:800;line-height:1.2;text-wrap:balance;word-break:auto-phrase;overflow-wrap:break-word}
+h1{font-size:clamp(33px,4.3vw,55px)}h2{font-size:clamp(28px,3.6vw,46px)}h1 span,h2 span{display:inline-block}h3{font-size:19px;line-height:1.45;font-weight:700}
+a{color:inherit;text-underline-offset:4px}a:focus-visible,button:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.band{padding:clamp(60px,8vw,112px) max(5vw,18px)}.in{max-width:1200px;margin:0 auto}
+.lead{color:var(--sub);max-width:36em;margin-top:18px}.num{font-variant-numeric:tabular-nums}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border:0;border-radius:12px;font:700 16px/1 var(--face);background:var(--tip);color:var(--snow);text-decoration:none;cursor:pointer;transition:scale .15s ease-out,opacity .15s ease-out}
+.btn:active{scale:.96}@media(hover:hover){.btn:hover{opacity:.86}}
+/* 最初の画面 */
+.hero{background:var(--wing);color:var(--tip);position:relative;overflow:clip;--focus:#17181a}
+.hero>svg{position:absolute;width:min(92vw,1080px);right:-6%;top:-14%;fill:var(--wing2);pointer-events:none}
+.hero .in{position:relative}nav{display:flex;align-items:center;gap:26px;padding:20px 0;font-weight:700}
+nav b{font-weight:800;font-size:21px;margin-right:auto;display:flex;gap:9px;align-items:center}nav b svg{width:20px;fill:currentColor}nav a{text-decoration:none;min-height:44px;display:flex;align-items:center}
+.hero{padding:0 max(5vw,18px) clamp(44px,5vw,72px)}
+.open{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,4.5vw,68px);align-items:center;padding-top:clamp(20px,3.4vw,48px)}
+.open p.say{font-size:18px;line-height:1.75;margin:22px 0 30px;max-width:24em}
+/* 再生 */
+.pick{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.pick button,.ctl button{min-height:44px;border-radius:12px;border:0;padding:0 16px;font:700 15px/1 var(--face);cursor:pointer;background:transparent;color:inherit;box-shadow:inset 0 0 0 1.5px var(--tip);transition:scale .15s ease-out}
+.pick button:active,.ctl button:active{scale:.96}.pick [aria-pressed=true],.ctl [aria-pressed=true]{background:var(--tip);color:var(--snow)}
+.sheet{background:var(--sheet);color:var(--sheetink);border-radius:18px 18px 0 0;height:296px;padding:24px 28px;position:relative;overflow:hidden;line-height:1.4}
+.sheet h3{font-size:20px;margin-bottom:14px}.f{display:grid;grid-template-columns:6em minmax(0,1fr);align-items:center;margin:9px 0;font-size:15px}
+.f i,.opt i,.go{font-style:normal}.f i{height:34px;border-radius:7px;box-shadow:inset 0 0 0 1.5px var(--sheetline);display:flex;align-items:center;padding:0 11px}
+.opt{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:15px;margin:13px 0}.opt span{display:flex;gap:7px;align-items:center}.opt i{width:17px;height:17px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--barmute)}.opt i.sq{border-radius:4px}.opt .on i{background:var(--tip);box-shadow:inset 0 0 0 1.5px var(--tip),inset 0 0 0 4px var(--sheet)}
+.row{display:flex;align-items:center;gap:16px;font-size:15px}.go{display:inline-flex;align-items:center;height:36px;padding:0 17px;border-radius:7px;background:var(--plate);font-weight:700}
+.bad{color:#b3261e;font-weight:700}.good{font-weight:700}
+.ball{position:absolute;left:0;width:46px;height:46px;border-radius:50%}
+.cur{position:absolute;left:0;top:0;width:25px;height:25px;fill:#0090ff;stroke:var(--sheet);stroke-width:1.5;transition:transform .07s ease-out;pointer-events:none}
+.kbar{background:var(--tip);color:var(--snow);border-radius:0 0 18px 18px;min-height:62px;padding:10px 10px 10px 20px;display:flex;align-items:center;gap:13px;font-size:15px;line-height:1.4}
+.kbar svg{width:19px;flex:none;fill:var(--ao)}.kbar p{flex:1}.kbar output{color:var(--barmute);flex:none;min-width:4.2em;text-align:right}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:14px}.ctl small{font-size:14px;line-height:1.5;flex:1 1 15em}
+.track{position:relative;height:8px;border-radius:4px;background:var(--wing2);margin:18px 0 0}.track b{position:absolute;inset:0;border-radius:4px;background:var(--tip);transform-origin:0 0;transform:scaleX(0)}.track i{position:absolute;top:-4px;width:3px;height:16px;background:var(--eye);border-radius:2px;box-shadow:0 0 0 1.5px var(--tip)}
+#now{font-size:15px;font-weight:700;min-height:1.75em;margin-top:9px}
+/* 内訳 */
+.cut{display:grid;grid-template-columns:42fr 7.5fr 50fr;margin-top:48px;gap:4px}.cut div{height:clamp(92px,13vw,168px);padding:16px 18px;display:flex;flex-direction:column;justify-content:flex-end;font-weight:800;font-size:clamp(22px,3.6vw,46px);line-height:1.1;background:var(--line)}
+.cut div:first-child{border-radius:18px 0 0 18px}.cut div:last-child{border-radius:0 18px 18px 0}.cut .hot{background:var(--wing);color:var(--tip);padding:0}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px clamp(24px,4vw,56px);margin-top:28px}.three p{color:var(--sub);margin-top:6px}
+/* 仕組み */
+.mech{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,4vw,64px);margin-top:44px;align-items:start}
+.steps button{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;padding:16px 0;cursor:pointer}.steps button b{display:flex;gap:14px;font-size:19px;line-height:1.45}.steps button b i{font-style:normal;color:var(--sub);min-width:.8em}
+.steps button span{display:block;color:var(--sub);margin:5px 0 0 26px;font-size:15px;line-height:1.7}.steps [aria-pressed=true] b,.steps [aria-pressed=true] b i{color:var(--fast)}
+.stage{border-radius:18px;overflow:hidden;box-shadow:0 0 0 1.5px var(--line)}
+.desk{--g:20px;position:relative;height:300px;background:#e9ebef;color:#17181a;overflow:hidden}
+.desk .side{position:absolute;left:20px;top:20px;width:60px;display:grid;gap:12px}.desk .side i{height:10px;border-radius:3px;background:#c9ccd1}
+.card{position:absolute;left:100px;top:20px;width:calc(100% - 120px);width:round(down,100% - 120px,var(--g));height:260px;background:#fff;border-radius:7px;padding:14px 20px;font-size:14px;line-height:1.4}
+.card h4{margin:0 0 6px;font-size:16px}.card .f{margin:6px 0;font-size:14px;grid-template-columns:7em minmax(0,1fr)}.card .f i{height:30px}.card .opt{margin:10px 0;font-size:14px}.card .row{font-size:14px}.card .go{height:32px}
+.card [data-n]{position:relative}.stage:is([data-s="2"],[data-s="3"]) .card [data-n]{outline:2px solid #0072cc;outline-offset:2px;border-radius:4px}.stage:is([data-s="2"],[data-s="3"]) .card [data-n]::after{content:attr(data-n);position:absolute;right:-9px;top:-11px;background:#0072cc;color:#fff;font:700 12px/18px var(--mono);min-width:18px;text-align:center;border-radius:4px}
+.tiles{position:absolute;inset:0;opacity:0;transition:opacity .2s;background:repeating-linear-gradient(0deg,#17181a26 0 1px,transparent 1px var(--g)),repeating-linear-gradient(90deg,#17181a26 0 1px,transparent 1px var(--g))}.lit{position:absolute;left:100px;top:20px;width:calc(100% - 120px);width:round(down,100% - 120px,var(--g));height:260px;background:repeating-linear-gradient(0deg,#17181a59 0 1px,transparent 1px var(--g)),repeating-linear-gradient(90deg,#17181a59 0 1px,transparent 1px var(--g)),#e2662d61}
+.stage[data-s="1"] .tiles{opacity:1}.shade{position:absolute;inset:0;opacity:0;transition:opacity .2s;box-shadow:none}.stage[data-s="3"] .shade{opacity:1;left:100px;top:20px;right:auto;bottom:auto;width:calc(100% - 120px);width:round(down,100% - 120px,var(--g));height:260px;border-radius:7px;box-shadow:0 0 0 999px #17181ab8;pointer-events:none}
+.panel{background:var(--tip);color:var(--snow);min-height:236px;padding:18px 20px;font-size:15px;line-height:1.6}.panel p.t{color:#b3b8c0;font-size:14px;margin-bottom:8px}.panel li{display:flex;gap:14px;font:14px/1.75 var(--mono);transition:opacity .15s}.panel li code{font:inherit;flex:1;overflow-wrap:anywhere}.panel li time{color:var(--eye);flex:none}.panel li.wait{opacity:.16}.panel li b{color:#8fc7ff;min-width:1.2em}
+.fork{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}.fork div{border-radius:7px;padding:12px 14px;box-shadow:inset 0 0 0 1.5px #5b6068}.fork div:first-child{background:var(--eye);color:var(--tip);box-shadow:none}.fork b{display:block}
+.playrow{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:16px}.playrow small{font-size:14px;line-height:1.6;color:var(--sub);flex:1 1 16em}
+/* 時間の並び */
+.lanes{margin-top:26px;display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:8px 16px;align-items:center;font-size:15px}.lane{position:relative;height:56px;background:var(--line);border-radius:7px;overflow:hidden}.lane div{position:absolute;top:0;bottom:0;display:flex;align-items:center;padding:0 12px;font-weight:700;line-height:1.3;overflow:hidden}.lane .a{background:var(--bar);color:var(--bg)}.lane .b{background:var(--plate);color:#17181a}.lane i{position:absolute;top:0;bottom:0;width:4px;background:var(--wing)}.lane.thin{height:20px;background:repeating-linear-gradient(90deg,var(--bar) 0 2px,transparent 2px 6px)}
+.axis{grid-column:2;position:relative;height:24px;color:var(--sub);font-size:14px}.axis span{position:absolute;white-space:nowrap}.axis span:nth-child(2){transform:translateX(-50%)}.axis span:last-child{right:0}
+.sub{margin-top:clamp(48px,6vw,76px)}
+.versus{display:grid;gap:20px;margin-top:20px}.versus p{font-weight:700;margin-bottom:8px}.versus>div>div{display:flex;flex-wrap:wrap;gap:5px}.versus i{font-style:normal;height:34px;border-radius:5px;padding:0 10px;display:flex;align-items:center;font-size:14px;font-weight:700;background:var(--bar);color:var(--bg)}.versus i.p{background:var(--wing);color:#17181a}
+.lang{font:700 15px/1 var(--face);min-height:44px;border-radius:12px;border:0;background:var(--tip);color:var(--snow);padding:0 12px;cursor:pointer}.lang:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+:lang(ko){word-break:keep-all}:lang(en) h1,:lang(en) h2{letter-spacing:-.02em}
+/* 計測 */
+.split{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:clamp(32px,5vw,80px)}
+.runs li{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:16px;align-items:center;padding:9px 0}.runs span{font-size:15px;line-height:1.5}.runs div{display:flex;align-items:center;gap:11px;font-weight:700}.runs i{height:22px;background:var(--bar);border-radius:3px;flex:none}.runs .q i{background:var(--fast)}
+.note{color:var(--sub);font-size:14px;line-height:1.75;margin-top:22px;max-width:48em}
+/* 黒い面 */
+.night{background:var(--tip);color:var(--snow);--sub:#b3b8c0;--line:#3a3d42;--focus:#ffd43b}
+.say4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(28px,5vw,80px);margin-top:36px}.say4 li{border-top:1px solid var(--line);padding:22px 0 28px}.say4 p{color:var(--sub);margin-top:6px}
+.quick{background:var(--eye);color:var(--tip);--sub:#3b3520;--focus:#17181a}.quick ul{display:grid;gap:4px;margin-top:0}.quick li{font-weight:800;font-size:clamp(23px,3.3vw,42px);line-height:1.35;display:flex;justify-content:space-between;gap:18px;align-items:baseline;flex-wrap:wrap;padding:8px 0}.quick li span{font-size:17px;font-weight:700}
+.plate{background:var(--plate);color:var(--tip);--sub:#454a52;--focus:#17181a}.plate img{display:block;width:100%;max-width:860px;height:auto;margin:22px auto 10px}
+.plate .three{margin-top:22px}
+table{width:100%;border-collapse:collapse}td{padding:13px 0;border-top:1px solid var(--line);vertical-align:top}td:first-child{font-weight:700;width:6.5em}td:last-child{color:var(--sub)}
+.cmd{background:var(--tip);color:var(--snow);border-radius:18px;padding:18px 18px 18px 22px;margin:18px 0 0;display:grid;gap:14px;justify-items:start;box-shadow:inset 0 0 0 1px var(--line)}.cmd code{font:15px/1.7 var(--mono);overflow-wrap:anywhere}.cmd .btn{background:var(--snow);color:var(--tip);border-radius:7px;min-height:44px}
+.step{margin-top:26px}.step p{color:var(--sub);margin-top:4px}
+.lim li{padding:15px 0;border-top:1px solid var(--line)}
+footer{background:var(--wing);color:var(--tip);padding:48px max(5vw,18px);--focus:#17181a}footer .in{display:flex;flex-wrap:wrap;gap:18px 48px;align-items:end}footer strong{font-size:clamp(46px,9vw,120px);line-height:1;font-weight:800;margin-right:auto}footer p{font-size:14px;max-width:34em}
+@media(max-width:900px){.open,.split,.mech{grid-template-columns:minmax(0,1fr)}.three{grid-template-columns:minmax(0,1fr)}nav a{display:none}}
+@media(max-width:600px){.lanes{grid-template-columns:minmax(0,1fr)}.axis{grid-column:1}.desk .side{display:none}.card,.lit{left:20px;width:calc(100% - 40px);width:round(down,100% - 40px,var(--g))}.stage[data-s="3"] .shade{left:20px;width:calc(100% - 40px);width:round(down,100% - 40px,var(--g))}.card{padding:14px}.panel{padding:16px 14px}nav{gap:14px}.say4{grid-template-columns:minmax(0,1fr)}.runs li{grid-template-columns:minmax(0,1fr);gap:4px;padding:11px 0}.sheet{padding:20px 18px}.cut div{padding:12px 10px}.kbar{padding-left:16px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}}
+</style></head><body>
+<header class="hero"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.97 15.76a3 3 0 0 1 1.8-1.8l5.71-2.08a1 1 0 0 0-.1-1.8l-17-7a1 1 0 0 0-1.3 1.3l7 17a1 1 0 0 0 1.86-.04z"/></svg>
+<div class="in"><nav aria-label="On this page"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.97 15.76a3 3 0 0 1 1.8-1.8l5.71-2.08a1 1 0 0 0-.1-1.8l-17-7a1 1 0 0 0-1.3 1.3l7 17a1 1 0 0 0 1.86-.04z"/></svg>Kestrel</b><a href="#how" data-t="n1">How it works</a><a href="#safe" data-t="n2">Safety</a><a href="#speed" data-t="n3">Timing</a><a href="#start" data-t="n4">Setup</a><select class="lang" id="lang" aria-label="Language"><option value="en">English</option><option value="ja">日本語</option><option value="zh">简体中文</option><option value="ko">한국어</option></select></nav>
+<div class="open"><div><h1 data-t="h1"><span>Sees what changed.</span> <span>Acts right away.</span></h1><p class="say" data-t="say">Kestrel runs in the background on Windows. Type what you want, and Claude controls your PC for you. Before starting, it shows you how it understood your request. If that looks right, let it handle the rest.</p><a class="btn" href="#how" data-t="cta">See how it works</a></div>
+<div><div class="pick" id="pick" role="group" aria-label="Demo"></div><div class="sheet" id="sheet" aria-hidden="true"></div><div class="kbar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.97 15.76a3 3 0 0 1 1.8-1.8l5.71-2.08a1 1 0 0 0-.1-1.8l-17-7a1 1 0 0 0-1.3 1.3l7 17a1 1 0 0 0 1.86-.04z"/></svg><p id="ask"></p><output class="num" id="sec">0.00秒</output></div>
+<div class="track" id="track" aria-hidden="true"></div><p id="now" class="num"></p>
+<div class="ctl"><button id="again" type="button" data-t="again">Replay</button><button id="slow" type="button" aria-pressed="false" data-t="slow">One-fifth speed</button><small data-t="demo">Redrawn from recorded runs on test pages, with the original timing. The test pages were in Japanese; labels are translated here.</small></div></div></div></div></header>
+<main>
+<section class="band" id="how"><div class="in"><h2 data-t="mh">Why it’s fast</h2><p class="lead" data-t="ml">The slow part is sending a screenshot to the AI and waiting for a reply. So Kestrel sends only what changed and runs each line of the reply as it arrives. Where it can, it checks the result on your PC too.</p>
+<div class="mech"><div><div class="steps" id="steps"></div><div class="playrow"><button class="btn" id="flow" type="button" data-t="flow">Play the steps</button><small data-t="mnote">This example books a meeting room. The times are from a real run; playback is slowed down so you can follow along.</small></div></div>
+<div class="stage" id="stage" data-s="1"><div class="desk" aria-hidden="true"><div class="side"><i></i><i></i><i></i><i></i></div><div class="card" id="card"></div><div class="tiles"><div class="lit"></div></div><div class="shade"></div></div><div class="panel" id="panel" aria-live="polite"></div></div></div>
+<div class="sub"><h3 data-t="th">Inside a 2.05-second booking</h3><div class="lanes num"><span data-t="l1">Screen capture</span><div class="lane thin"></div><span>Claude</span><div class="lane"><div class="a" style="left:1%;width:49.2%" data-t="l2">Thinking, writing line by line</div><div class="b" style="left:50.6%;right:0" data-t="l3">Looking at the result</div></div><span data-t="l4">PC actions</span><div class="lane" id="ticks"></div><div class="axis" id="axis"></div></div>
+<p class="note" data-t="tn">The orange lines are the five actions. The first ran at 0.87 seconds, and all five took 0.15 seconds total. The last 1.03 seconds went to Claude looking again to confirm the booking message. When the check in step 5 is enough, that second look isn’t needed.</p></div>
+<div class="sub"><h3 data-t="vh">How many times the AI is asked</h3><div class="versus"><div><p data-t="v1">Taking a screenshot and asking before every action</p><div id="va"></div></div><div><p data-t="v2">Kestrel, for this booking</p><div id="vb"></div></div></div><p class="note" data-t="vn">This shows the order of steps. It isn’t a speed comparison with another product.</p></div></div></section>
+<section class="band night"><div class="in"><h2 data-t="gh">Fast, without guessing</h2><ul class="say4"><li><h3 data-t="g1">Ten identical “Restock” buttons?</h3><p data-t="g1p">Kestrel adds text from the same row, such as “Stamps 8”, to tell them apart.</p></li><li><h3 data-t="g2">A notice covering the button?</h3><p data-t="g2p">It won’t click a hidden button. It closes the notice first.</p></li><li><h3 data-t="g3">A moving target?</h3><p data-t="g3p">It remembers the color and speed, then clicks where the target actually is.</p></li><li><h3 data-t="g4">An error on screen, but Claude says “done”?</h3><p data-t="g4p">Kestrel reads the message, rejects it and has Claude fix the problem.</p></li></ul></div></section>
+<section class="band plate" id="safe"><div class="in"><h2 data-t="sh">Agree on the task first</h2><figure><img src="bar-ask-en.png" width="1352" height="352" data-alt="alt" alt="Kestrel’s bar. It shows its understanding of a request to email a sales total to Tanaka and the irreversible step involved, with Cancel and Go ahead buttons and a field for corrections."></figure>
+<div class="three"><div><h3 data-t="s1">It asks once, up front</h3><p data-t="s1p">You see how it understood the request and what it will do. If something is off, type a correction right there. After you say go, there are no per-app approvals and no prompts along the way.</p></div><div><h3 data-t="s2">Irreversible steps are listed first</h3><p data-t="s2p">Sending, buying, deleting and similar steps are listed before it starts. If it turns out to need a type of step that isn’t on the list, it leaves that part undone and tells you at the end.</p></div><div><h3 data-t="s3">Use the mouse or keyboard and it stops</h3><p data-t="s3p">As soon as you take over, Kestrel pauses. Press Esc to end the task.</p></div></div></div></section>
+<section class="band" id="speed"><div class="in split"><div><h2 data-t="ph">Nine tasks, timed</h2><p class="lead" data-t="pl">From sending the request to Claude saying it’s done.</p><p class="note" data-t="pn">Measured on December 23, 2026, on one development PC with purpose-built test pages. The second round was cut short, so each figure is from one or two runs (averaged when there are two). The previous build got 24 out of 27 right. We haven’t measured success rates in everyday apps or compared it with other products. Since then, Kestrel has started showing how it understood the request before it starts. With that build, we ran five of the tasks once each: all five were right, taking 1.7 to 9.9 seconds, not counting the wait for your reply.</p></div><ul class="runs num" id="runs"></ul></div></section>
+<section class="band quick"><div class="in split"><div><h2 data-t="qh">Short commands skip the AI</h2><p class="lead" data-t="ql">When a command can only mean one thing, like “select all”, it runs entirely on your PC.</p></div><ul class="num" id="quick"></ul></div></section>
+<section class="band" id="start"><div class="in split"><div><h2 data-t="ch">Setup</h2><p class="lead" data-t="cl">Get the source from GitHub and run build.ps1 to make kestrel.exe. It uses the compiler that comes with Windows.</p><a class="btn" style="margin-top:22px" href="https://github.com/Fs77u/kestrel">GitHub</a><div class="step"><h3>Claude Code</h3><p data-t="c1">Run this command once, then open a new session.</p></div><div class="cmd"><code id="cmd" translate="no">claude mcp add --scope user kestrel -- C:\path\to\kestrel\kestrel.exe --mcp</code><button class="btn" id="copy" type="button" data-t="copy">Copy</button></div><div class="step"><h3 data-t="c2">Claude chat</h3><p data-t="c2p">We’re preparing a file you can install in the desktop app.</p></div><div class="step"><h3 data-t="c3">On its own</h3><p data-t="c3p">Open kestrel.exe, type a request in the bar at the bottom of the screen and press Enter. Ctrl+Alt+Space shows or hides it.</p></div><div class="step"><h3 data-t="c4">What you need</h3><p data-t="c4p">Windows, with Claude Code signed in. No API key is needed; it counts toward your Claude plan usage.</p></div></div>
+<div><h3 data-t="toolh">Six tools for Claude</h3><table style="margin-top:16px"><tbody id="tools"></tbody></table></div></div></section>
+<section class="band night"><div class="in split"><h2 data-t="xh">What it can’t do yet</h2><ul class="lim"><li data-t="x1">Watch multiple monitors at once. You have to switch between them.</li><li data-t="x2">Control windows opened as administrator.</li><li data-t="x3">Spot every risky action. It judges by button names and on-screen text, so keep an eye on anything important.</li><li data-t="x4">Keep screen images on your PC. What’s visible goes to Anthropic, which runs Claude. You can black out private apps in settings.</li><li data-t="x5">Run without keeping logs. Typed text is hidden, but your requests and the names of clicked buttons are kept on your PC.</li><li data-t="x6">Skip the AI for short instructions in Chinese or Korean. That shortcut only understands Japanese and English.</li></ul></div></section>
+</main>
+<footer><div class="in"><strong>Kestrel</strong><p data-t="foot">Not an official Anthropic product. The bar’s shape is modeled on cmdk, its colors on Radix Colors and its icons on Lucide.</p></div></footer>
+<script>
+{
+const $=i=>document.getElementById(i),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const T={
+en:{title:'Kestrel: overview',
+u:' s',
+n1:'How it works',
+n2:'Safety',
+n3:'Timing',
+n4:'Setup',
+h1:'<span>Sees what changed.</span> <span>Acts right away.</span>',
+say:'Kestrel runs in the background on Windows. Type what you want, and Claude controls your PC for you. Before starting, it shows you how it understood your request. If that looks right, let it handle the rest.',
+cta:'See how it works',
+again:'Replay',
+slow:'One-fifth speed',
+demo:'Redrawn from recorded runs on test pages, with the original timing. The test pages were in Japanese; labels are translated here.',
+mh:'Why it’s fast',
+ml:'The slow part is sending a screenshot to the AI and waiting for a reply. So Kestrel sends only what changed and runs each line of the reply as it arrives. Where it can, it checks the result on your PC too.',
+flow:'Play the steps',
+mnote:'This example books a meeting room. The times are from a real run; playback is slowed down so you can follow along.',
+steps:[['Find what changed','Kestrel captures the screen continuously and compares it in 40-pixel squares. That happens on your PC; nothing is sent until you ask for something. Idle CPU use was 0.15% of the total, measured over 15 seconds on a 12-core PC.'],['Read the buttons and fields','Names, types and positions come straight from Windows. If a screen doesn’t expose them, Kestrel falls back to text recognition.'],['Send only what’s needed','Claude gets a full screenshot once. After that, it gets just the changed area and the list of controls.'],['Act on each line as it arrives','Claude writes one action per line. Kestrel runs each line as it arrives instead of waiting for the whole reply. Before each one, it checks for irreversible actions you haven’t agreed to.'],['Check the result on your PC','When the expected text is known, your PC looks for it. If it isn’t known or doesn’t match, Claude looks at the screen again.']],
+p1:'Changed squares',
+p1b:'Only the area where the booking form opened is marked. The rest isn’t sent.',
+p2:'Controls found',
+kinds:['text field','dropdown','radio button','checkbox','button'],
+p3:'What Claude receives',
+p3b:['An image of the bright area','Names and positions of 5 controls','Your request'],
+p4:'Claude’s lines, and when your PC ran them',
+p5:'Decide which text to wait for',
+ok:'It appears',
+okb:'Go to the next line without asking Claude',
+ng:'It doesn’t, or an error appears',
+ngb:'Send that screenshot back to Claude',
+form:['Book a meeting room','Name','People','Select','Morning','Afternoon','Use the projector','Book','Booked','Suzuki','4'],
+th:'Inside a 2.05-second booking',
+l1:'Screen capture',
+l2:'Thinking, writing line by line',
+l3:'Looking at the result',
+l4:'PC actions',
+tn:'The orange lines are the five actions. The first ran at 0.87 seconds, and all five took 0.15 seconds total. The last 1.03 seconds went to Claude looking again to confirm the booking message. When the check in step 5 is enough, that second look isn’t needed.',
+vh:'How many times the AI is asked',
+v1:'Taking a screenshot and asking before every action',
+v2:'Kestrel, for this booking',
+vn:'This shows the order of steps. It isn’t a speed comparison with another product.',
+think:'Ask',
+act:'Act',
+gh:'Fast, without guessing',
+g1:'Ten identical “Restock” buttons?',
+g1p:'Kestrel adds text from the same row, such as “Stamps 8”, to tell them apart.',
+g2:'A notice covering the button?',
+g2p:'It won’t click a hidden button. It closes the notice first.',
+g3:'A moving target?',
+g3p:'It remembers the color and speed, then clicks where the target actually is.',
+g4:'An error on screen, but Claude says “done”?',
+g4p:'Kestrel reads the message, rejects it and has Claude fix the problem.',
+sh:'Agree on the task first',
+alt:'Kestrel’s bar. It shows its understanding of a request to email a sales total to Tanaka and the irreversible step involved, with Cancel and Go ahead buttons and a field for corrections.',
+s1:'It asks once, up front',
+s1p:'You see how it understood the request and what it will do. If something is off, type a correction right there. After you say go, there are no per-app approvals and no prompts along the way.',
+s2:'Irreversible steps are listed first',
+s2p:'Sending, buying, deleting and similar steps are listed before it starts. If it turns out to need a type of step that isn’t on the list, it leaves that part undone and tells you at the end.',
+s3:'Use the mouse or keyboard and it stops',
+s3p:'As soon as you take over, Kestrel pauses. Press Esc to end the task.',
+ph:'Nine tasks, timed',
+pl:'From sending the request to Claude saying it’s done.',
+pn:'Measured on December 23, 2026, on one development PC with purpose-built test pages. The second round was cut short, so each figure is from one or two runs (averaged when there are two). The previous build got 24 out of 27 right. We haven’t measured success rates in everyday apps or compared it with other products. Since then, Kestrel has started showing how it understood the request before it starts. With that build, we ran five of the tasks once each: all five were right, taking 1.7 to 9.9 seconds, not counting the wait for your reply.',
+runs:['Move the quote card to Done','Close a notice and keep reading','Click the fastest-moving ball','Book a meeting room','Set the volume to 70 and save','Restock the item with the lowest stock','Register a phone number after fixing an error','Complete a three-screen delivery form','Find and match the last number in a manual'],
+qh:'Short commands skip the AI',
+ql:'When a command can only mean one thing, like “select all”, it runs entirely on your PC.',
+quick:['Select all','Press the Register button','Scroll down'],
+ch:'Setup',
+cl:'Get the source from GitHub and run build.ps1 to make kestrel.exe. It uses the compiler that comes with Windows.',
+c1:'Run this command once, then open a new session.',
+copy:'Copy',
+c2:'Claude chat',
+c2p:'We’re preparing a file you can install in the desktop app.',
+c3:'On its own',
+c3p:'Open kestrel.exe, type a request in the bar at the bottom of the screen and press Enter. Ctrl+Alt+Space shows or hides it.',
+c4:'What you need',
+c4p:'Windows, with Claude Code signed in. No API key is needed; it counts toward your Claude plan usage.',
+toolh:'Six tools for Claude',
+tools:['See the screen, numbered controls and motion. After the first look, only what changed','Run several actions and check the result','Act the moment a color or text matches','Hand over a whole task','Name a sequence and replay it later','Show how it understood the task before starting'],
+xh:'What it can’t do yet',
+x1:'Watch multiple monitors at once. You have to switch between them.',
+x2:'Control windows opened as administrator.',
+x3:'Spot every risky action. It judges by button names and on-screen text, so keep an eye on anything important.',
+x4:'Keep screen images on your PC. What’s visible goes to Anthropic, which runs Claude. You can black out private apps in settings.',
+x5:'Run without keeping logs. Typed text is hidden, but your requests and the names of clicked buttons are kept on your PC.',
+x6:'Skip the AI for short instructions in Chinese or Korean. That shortcut only understands Japanese and English.',
+foot:'Not an official Anthropic product. The bar’s shape is modeled on cmdk, its colors on Radix Colors and its icons on Lucide.',
+copied:'Copied',
+sel:'Selected. Press Ctrl+C',
+d1:['Book a room','Book a meeting room for Suzuki, 4 people, afternoon, with the projector',['Looked at the screen','Name: “Suzuki”','People: “4”','Chose “Afternoon”','Checked “Use the projector”','Pressed “Book”','Confirmed “Booked” and finished']],
+d2:['Fix an error','Register the phone number 090-1234-5678',['Looked at the screen','Entered the number','Pressed “Register”','Noticed the error','Re-entered it without hyphens','Pressed “Register” again','Confirmed “Registered” and finished'],'Add a contact','Phone','Register','Error: use digits only','Registered'],
+d3:['Hit a moving ball','Click the ball that’s moving fastest',['Read the speed of all three','Clicked where the green ball actually was','Finished'],'Three balls']},
+ja:{title:'Kestrelの紹介',
+u:'秒',
+steps:[['変わったところを見つける','画面をキャプチャし続け、40画素四方のマスごとに直前の画面と比べます。比べるのはPCの中だけで、頼まれるまで画面は送りません。待機中のCPU使用率は全体の0.15%でした（12コアのPCで15秒間計測）。'],['ボタンや入力欄を読み取る','名前、種類、位置をWindowsから直接取得します。読み取れない画面では文字認識を使います。'],['必要な分だけ送る','最初は画面全体、2回目からは変わったところの画像と部品の一覧だけをClaudeに渡します。'],['1行届くたびに動く','Claudeは操作を1行ずつ書きます。全部書き終わるのを待たず、届いた行から実行します。実行前に、合意していない「取り消せない操作」でないかを1行ごとに確認します。'],['結果をPCで照合する','出るはずの文字が分かっていれば、PCが照合します。分からないときや違ったときは、Claudeが画面を確認します。']],
+p1:'変わったマス',
+p1b:'予約画面が開いたところにだけ印が付きました。印のない場所の画像は送りません。',
+p2:'読み取った部品',
+kinds:['入力欄','選択欄','選択ボタン','チェック','ボタン'],
+p3:'Claudeに渡すもの',
+p3b:['明るい部分の画像','部品5個の名前と位置','頼まれた用件'],
+p4:'Claudeが書いた指示と、PCが実行した時刻',
+p5:'待つ文字を決めておく',
+ok:'出た',
+okb:'次の行へ進む。Claudeには聞かない',
+ng:'出ない・エラー',
+ngb:'その画面を添えてClaudeに戻す',
+form:['会議室の予約','代表者','人数','選択','午前','午後','プロジェクターを使う','予約する','予約しました','鈴木','4名'],
+think:'聞く',
+act:'操作',
+runs:['見積もりのカードを「完了」の枠へ移す','お知らせを閉じて、続きを読む','いちばん速く動く玉を押す','会議室を予約する','音量を70にして保存する','在庫がいちばん少ない品を補充する','電話番号を直しながら登録する','3画面にわたる配達手続きを進める','手引きの最後の番号を探して照合する'],
+quick:['全部選択して','登録ボタンを押して','下にスクロール'],
+tools:['画面、部品の番号、動きを見る。2回目からは変わったところだけ','操作をまとめて実行し、結果まで照合する','色や文字が条件に合った瞬間に操作する','用件を丸ごと任せる','手順に名前を付けて保存し、次から再生する','始める前に、用件の解釈を共有する'],
+copied:'コピーしました',
+sel:'選択しました。Ctrl+Cでコピー',
+d1:['予約する','代表者は鈴木、4名、午後で、プロジェクターも使うにして会議室を予約して',['画面を見た','代表者に「鈴木」','人数を「4名」に','「午後」を選択','プロジェクターにチェック','「予約する」を押した','「予約しました」を確かめて完了']],
+d2:['エラーを直す','電話番号 090-1234-5678 を登録して',['画面を見た','電話番号を入力','「登録」を押した','画面のエラーに気づいた','ハイフンを除いて入力し直し','もう一度「登録」','「登録しました」を確かめて完了'],'連絡先の登録','電話番号','登録','エラー: 数字だけで入力してください','登録しました'],
+d3:['動く玉を押す','いちばん速く動いている玉をクリックして',['3つの玉の速さを読み取った','緑の玉の、今の位置を押した','完了'],'3つの玉'],
+n1:'仕組み',
+n2:'安全',
+n3:'計測',
+n4:'つなぎ方',
+h1:'<span>変わったところだけ</span><span>見て、すぐ動く。</span>',
+say:'Kestrelは、テキストで頼むとClaudeがWindowsを操作する常駐アプリです。始める前に、どう解釈したかを見せます。合っていれば、あとは最後まで任せられます。',
+cta:'仕組みを見る',
+again:'もう一度',
+slow:'5分の1の速さ',
+demo:'試験用ページで記録した操作を、記録時のタイミングどおりに再現したものです。',
+mh:'速さの仕組み',
+ml:'時間がかかるのは、AIに画面を送って答えを待つ部分です。そこでKestrelは変わったところだけを送り、答えが1行届くたびに実行します。結果もなるべくPCの中で確かめます。',
+flow:'順番に再生',
+mnote:'画面と指示は会議室を予約する例です。時間は実際の記録で、再生は見やすいように遅くしています。',
+th:'会議室の予約、2.05秒の中身',
+l1:'画面キャプチャ',
+l2:'考えながら1行ずつ書く',
+l3:'結果を確認する',
+l4:'PCの操作',
+tn:'オレンジの線が5つの操作です。最初の操作まで0.87秒、5つ合わせて0.15秒。残りの1.03秒は、Claudeが「予約しました」の表示を確認した時間です。5の照合で済む場面なら、この確認はいりません。',
+vh:'AIに聞く回数の違い',
+v1:'1操作ごとに画面を撮って聞く方式なら',
+v2:'この予約でのKestrel',
+vn:'流れの違いを示す図です。ほかの製品と時間を比べたものではありません。',
+gh:'急いでも、間違えないために',
+g1:'「補充」ボタンが10個並んでいたら',
+g1p:'「切手 8」のように同じ行の文字を添えて、どの「補充」かを区別します。',
+g2:'お知らせがボタンを隠していたら',
+g2p:'隠れたボタンは押しません。先にお知らせを閉じます。',
+g3:'対象が動いていたら',
+g3p:'色と速さを読み取り、押す瞬間の位置を狙います。',
+g4:'エラーが出ているのに「できました」と答えたら',
+g4p:'画面の文字を読んで差し戻し、直すところからやり直させます。',
+sh:'始める前に、解釈をそろえる',
+s1:'聞くのは最初の1回',
+s1p:'用件をどう解釈し、何をするかを見せます。違っていれば、その場で入力して直せます。一度進めれば、アプリごとの許可も途中の確認も出ません。',
+s2:'取り消せない操作は先に見せる',
+s2p:'送信、購入、削除などは、始める前に並べて見せます。そこにない種類の操作が必要になったら、実行せず、最後に知らせます。',
+s3:'マウスやキーに触れると止まる',
+s3p:'自分で操作を始めると、Kestrelは止まります。Escを押すと、その用件を中止します。',
+ph:'9つの用件で測った時間',
+pl:'頼んでから「終わりました」と答えるまでの時間です。',
+pn:'2026年12月23日、開発用のPC 1台と専用の試験ページで計測。2巡目の途中で中断したため、各1〜2回の記録です（2回のものは平均）。1つ前の版では、27回中24回が正解でした。普段使うアプリでの成功率や、ほかの製品との差は測っていません。この計測のあと、開始前に解釈を見せる手順を追加しました。追加後の版では5つの用件を1回ずつ試し、すべて正解で、1.7〜9.9秒でした（利用者の返事を待つ時間は含みません）。',
+qh:'短い指示は、AIに聞かない',
+ql:'「全部選択して」のように意味が一通りに決まる指示は、PCの中だけで実行します。',
+ch:'つなぎ方',
+cl:'GitHubからソースを取得し、build.ps1を実行するとkestrel.exeができます。使うのはWindowsに付属のコンパイラです。',
+c1:'次のコマンドを一度だけ実行し、新しいセッションを開きます。',
+copy:'コピー',
+c2:'Claudeのチャット',
+c2p:'デスクトップアプリに追加するファイルを準備しています。',
+c3:'単体で使う',
+c3p:'kestrel.exeを開き、画面下のバーに用件を入力してEnter。Ctrl+Alt+Spaceで表示を切り替えられます。',
+c4:'必要なもの',
+c4p:'Windowsと、ログイン済みのClaude Code。APIキーはいりません。Claudeプランの利用枠を使います。',
+toolh:'Claudeから使える6つのツール',
+xh:'まだできないこと',
+x1:'複数の画面を同時に見ること。1枚ずつ切り替えて使います。',
+x2:'管理者権限で開いた画面を操作すること。',
+x3:'危険な操作をすべて見分けること。ボタンの名前と画面の文字で判断するので、大事な作業では目を離さないでください。',
+x4:'画面を外部に送らずに使うこと。表示中の画像は、Claudeを提供するAnthropicに送られます。見せたくないアプリは、設定で黒塗りにできます。',
+x5:'記録をまったく残さないこと。打ち込んだ文字は伏せますが、頼んだ文章と押したボタンの名前はPCの中に残ります。',
+x6:'中国語や韓国語の短い指示を、AIに聞かずに実行すること。今のところ対応しているのは日本語と英語だけです。',
+foot:'Anthropicの公式製品ではありません。バーの形はcmdk、色はRadix Colors、アイコンはLucideを参考にしています。',
+alt:'Kestrelのバー。売上表の合計を田中さんにメールで送るという解釈と、取り消せない操作が表示され、「やめる」と「進める」のボタンと、訂正を書く欄がある'},
+zh:{title:'Kestrel 介绍',
+u:' 秒',
+n1:'原理',
+n2:'安全',
+n3:'实测',
+n4:'接入',
+h1:'<span>只看变化，</span><span>马上动手。</span>',
+say:'Kestrel 是 Windows 常驻应用。输入你要做的事，Claude 就会替你操作电脑。开始前，它会先说明自己的理解。没问题的话，剩下的就交给它。',
+cta:'了解原理',
+again:'重播',
+slow:'五分之一速度',
+demo:'根据测试页面上的操作记录，按原时间重绘。原页面为日文，这里的文字是译文。',
+mh:'为什么快',
+ml:'最耗时的是把画面发给 AI 再等回复。所以 Kestrel 只发送变化的部分，回复每来一行就执行一行，结果也尽量在本地核对。',
+flow:'依次播放',
+mnote:'以预订会议室为例。时间为真实记录，播放时已放慢。',
+steps:[['找出变化的地方','持续截取画面，按 40 像素见方的格子与上一帧比较。比较只在本地进行，提出要求前不会发送画面。待机时总体 CPU 占用率为 0.15%（12 核电脑，实测 15 秒）。'],['读取按钮和输入框','名称、类型和位置直接从 Windows 获取。读不到时改用文字识别。'],['只发需要的内容','第一次发送整个画面，之后只把变化部分的图像和控件列表交给 Claude。'],['收到一行，执行一行','Claude 每行写一个操作。Kestrel 不等全部写完，收到就执行。每行执行前，都会检查它是不是未经你同意的不可撤销操作。'],['在本地核对结果','知道预期会出现什么文字时，就在本地核对。不知道或对不上时，再由 Claude 重新查看画面。']],
+p1:'变化的格子',
+p1b:'只标记了预订窗口打开的区域。其余部分的图像不会发送。',
+p2:'读到的控件',
+kinds:['输入框','下拉框','单选按钮','复选框','按钮'],
+p3:'交给 Claude 的内容',
+p3b:['高亮部分的图像','5 个控件的名称和位置','你的要求'],
+p4:'Claude 写的指令，以及电脑执行的时间',
+p5:'先指定要等待的文字',
+ok:'出现了',
+okb:'继续下一行，不问 Claude',
+ng:'没出现或报错',
+ngb:'附上当时的画面，交回 Claude',
+form:['预订会议室','预订人','人数','请选择','上午','下午','使用投影仪','预订','预订成功','铃木','4 人'],
+th:'2.05 秒预订耗时拆解',
+l1:'截取画面',
+l2:'边想边逐行输出',
+l3:'复查结果',
+l4:'电脑操作',
+tn:'橙色线代表 5 个操作。第一个操作在 0.87 秒开始，5 个一共用了 0.15 秒。最后 1.03 秒，是 Claude 复查“预订成功”的时间。能用第 5 步核对时，就不需要这次复查。',
+vh:'询问 AI 的次数',
+v1:'如果每个操作前都截图询问',
+v2:'Kestrel 完成这次预订',
+vn:'此图只说明流程差异，并非与其他产品的速度对比。',
+think:'询问',
+act:'操作',
+gh:'快，但不乱点',
+g1:'有 10 个相同的“补货”按钮时',
+g1p:'附上同一行的文字（如“邮票 8”），用来区分是哪个按钮。',
+g2:'按钮被通知挡住时',
+g2p:'不会点击被挡住的按钮，而是先关闭通知。',
+g3:'目标在移动时',
+g3p:'记住颜色和速度，点击那一瞬间它所在的位置。',
+g4:'画面报错，Claude 却说“完成了”时',
+g4p:'Kestrel 会读取画面上的文字，退回这条回复，让 Claude 先解决问题。',
+sh:'开始前，先确认理解一致',
+alt:'Kestrel 的操作栏，显示它对“把销售合计用邮件发给田中”的理解和其中无法撤销的操作，带有“取消”和“继续”按钮，以及填写更正的输入框。',
+s1:'只在开始时问一次',
+s1p:'它会说明自己怎么理解、准备做什么。不对的地方，直接输入就能更正。同意后，不再逐个应用请求授权，中途也不再询问。',
+s2:'不可撤销的操作，提前列出',
+s2p:'发送、购买、删除等操作会在开始前列出。中途如果需要清单外的操作类型，它会跳过那一步，最后告诉你。',
+s3:'动鼠标或键盘就停',
+s3p:'你自己开始操作时，Kestrel 会暂停。按 Esc 可结束当前任务。',
+ph:'9 项任务的用时',
+pl:'从提出要求到 Claude 回复完成。',
+pn:'2026 年 12 月 23 日，在 1 台开发电脑和专用测试页面上测得。因第二轮中途停止，每项只有 1 到 2 次记录（2 次的取平均值）。上一版 27 次中有 24 次正确。尚未测过日常应用中的成功率，也没有与其他产品对比。测试后新增了开始前说明理解的步骤。新版本把其中 5 项各试了 1 次，全部正确，用时 1.7 到 9.9 秒（不含等待你回复的时间）。',
+runs:['把报价卡片移到“已完成”','关闭通知，继续阅读','点击移动最快的球','预订会议室','把音量设为 70 并保存','为库存最少的商品补货','修正错误并登记电话号码','完成 3 个页面的配送流程','找到手册最后的编号并核对'],
+qh:'简短指令不经过 AI',
+ql:'像“全选”这样没有歧义的指令，直接在本地执行。',
+quick:['全选','点击登记按钮','向下滚动'],
+ch:'接入方法',
+cl:'从 GitHub 获取源代码，运行 build.ps1 即可生成 kestrel.exe。使用的是 Windows 自带的编译器。',
+c1:'运行一次下面的命令，然后打开新会话。',
+copy:'复制',
+c2:'Claude 聊天',
+c2p:'可安装到桌面应用的文件正在准备中。',
+c3:'单独使用',
+c3p:'打开 kestrel.exe，在屏幕下方的输入栏输入要求，按 Enter。按 Ctrl+Alt+Space 显示或隐藏。',
+c4:'所需条件',
+c4p:'Windows 和已登录的 Claude Code。不需要 API 密钥，占用 Claude 套餐额度。',
+toolh:'Claude 可以使用的 6 个工具',
+tools:['查看画面、带编号的控件和动态。第二次起只看变化','连续执行多个操作，并核对结果','颜色或文字符合条件时立即执行','把整件事交给它','给步骤命名保存，以后重放','开始前，说明对任务的理解'],
+xh:'目前还做不到',
+x1:'同时查看多个显示器。需要逐个切换。',
+x2:'操作以管理员身份打开的窗口。',
+x3:'识别所有危险操作。它根据按钮名称和画面文字判断，重要操作时请留意屏幕。',
+x4:'完全不把画面传出电脑。可见画面会发送给提供 Claude 的 Anthropic。不想显示的应用可以在设置中涂黑。',
+x5:'完全不留记录。输入的文字会被隐去，但你的要求和点击过的按钮名称会保存在电脑上。',
+x6:'用中文或韩文的短指令时跳过 AI。目前这个功能只认日文和英文。',
+foot:'本产品并非 Anthropic 官方产品。输入栏外观参考 cmdk，配色参考 Radix Colors，图标参考 Lucide。',
+copied:'已复制',
+sel:'已选中，请按 Ctrl+C',
+d1:['预订','预订会议室：铃木，4 人，下午，要用投影仪',['看了画面','预订人填“铃木”','人数选“4 人”','选择“下午”','勾选投影仪','点击“预订”','确认“预订成功”，完成']],
+d2:['修正错误','登记电话号码 090-1234-5678',['看了画面','输入电话号码','点击“登记”','发现画面上的错误','去掉连字符重新输入','再次点击“登记”','确认“登记成功”，完成'],'登记联系人','电话号码','登记','错误：只能输入数字','登记成功'],
+d3:['点击移动的球','点击移动最快的球',['读出 3 个球的速度','点击绿球当时的位置','完成'],'3 个球']},
+ko:{title:'Kestrel 소개',
+u:'초',
+n1:'원리',
+n2:'안전',
+n3:'측정',
+n4:'연결 방법',
+h1:'바뀐 곳만 보고, 바로 움직입니다.',
+say:'Kestrel은 Windows에 상주하는 앱입니다. 텍스트로 요청하면 Claude가 PC를 대신 조작합니다. 시작하기 전에 어떻게 이해했는지 먼저 보여 줍니다. 맞으면 나머지는 끝까지 맡길 수 있습니다.',
+cta:'원리 보기',
+again:'다시 재생',
+slow:'5분의 1 속도',
+demo:'시험용 페이지에서 기록한 조작을 당시 타이밍 그대로 재현했습니다. 시험용 페이지는 일본어였고, 화면의 문구는 번역한 것입니다.',
+mh:'빠른 이유',
+ml:'가장 오래 걸리는 단계는 AI에 화면을 보내고 응답을 기다리는 것입니다. 그래서 Kestrel은 바뀐 곳만 보내고, 응답이 한 줄 올 때마다 실행합니다. 결과도 되도록 PC에서 확인합니다.',
+flow:'순서대로 재생',
+mnote:'회의실을 예약하는 예입니다. 시간은 실제 기록이며, 재생은 보기 쉽게 늦췄습니다.',
+steps:[['바뀐 곳 찾기','화면을 계속 캡처해 가로세로 40픽셀 칸마다 이전 화면과 비교합니다. 비교는 PC에서만 하고, 요청받기 전에는 화면을 보내지 않습니다. 대기 중 CPU 사용률은 전체의 0.15%였습니다(12코어 PC에서 15초 측정).'],['버튼과 입력란 읽기','이름, 종류, 위치를 Windows에서 직접 가져옵니다. 읽을 수 없는 화면에서는 문자 인식을 씁니다.'],['필요한 만큼만 보내기','처음에는 전체 화면을, 그다음부터는 바뀐 곳의 이미지와 요소 목록만 Claude에 보냅니다.'],['한 줄 올 때마다 실행','Claude는 한 줄에 조작 하나씩 작성합니다. 다 작성할 때까지 기다리지 않고 도착한 줄부터 실행합니다. 실행 전에, 동의하지 않은 되돌릴 수 없는 조작인지 한 줄씩 확인합니다.'],['결과는 PC에서 확인','예상되는 문구를 알면 PC에서 대조합니다. 모르거나 다를 때는 Claude가 화면을 다시 확인합니다.']],
+p1:'바뀐 칸',
+p1b:'예약 화면이 열린 영역에만 표시가 생겼습니다. 나머지 영역의 이미지는 보내지 않습니다.',
+p2:'읽어 낸 요소',
+kinds:['입력란','선택 목록','라디오 버튼','체크박스','버튼'],
+p3:'Claude에 보내는 것',
+p3b:['강조된 부분의 이미지','요소 5개의 이름과 위치','요청 내용'],
+p4:'Claude가 쓴 지시와 PC가 실행한 시간',
+p5:'기다릴 문구 지정',
+ok:'나타남',
+okb:'Claude에 묻지 않고 다음 줄로',
+ng:'나타나지 않음·오류',
+ngb:'해당 화면과 함께 Claude에 다시 보냄',
+form:['회의실 예약','예약자','인원','선택','오전','오후','프로젝터 사용','예약','예약되었습니다','스즈키','4명'],
+th:'2.05초 예약의 시간 내역',
+l1:'화면 캡처',
+l2:'생각하며 한 줄씩 출력',
+l3:'결과 재확인',
+l4:'PC 조작',
+tn:'주황색 선이 5번의 조작입니다. 첫 조작까지 0.87초, 5번을 합쳐 0.15초 걸렸습니다. 마지막 1.03초는 Claude가 예약 완료 표시를 다시 확인한 시간입니다. 5단계 대조로 충분할 때는 이 과정이 필요 없습니다.',
+vh:'AI에 묻는 횟수',
+v1:'조작할 때마다 화면을 찍어 묻는 방식이라면',
+v2:'이번 예약에서 Kestrel은',
+vn:'흐름의 차이를 보여 주는 그림입니다. 다른 제품과 속도를 비교한 것이 아닙니다.',
+think:'질문',
+act:'조작',
+gh:'빨라도 아무 데나 누르지 않도록',
+g1:'똑같은 ‘보충’ 버튼이 10개라면',
+g1p:'‘우표 8’처럼 같은 줄의 문구를 덧붙여 어느 버튼인지 구별합니다.',
+g2:'알림이 버튼을 가리고 있다면',
+g2p:'가려진 버튼은 누르지 않고 알림부터 닫습니다.',
+g3:'대상이 움직이고 있다면',
+g3p:'색과 속도를 기억해 누르는 순간의 위치를 클릭합니다.',
+g4:'오류가 떴는데 Claude가 ‘끝났다’고 한다면',
+g4p:'화면의 텍스트를 읽고 응답을 돌려보내 문제부터 고치게 합니다.',
+sh:'시작하기 전에 이해한 내용을 맞춥니다',
+alt:'Kestrel의 막대. 매출 합계를 다나카 씨에게 메일로 보낸다는 해석과 되돌릴 수 없는 조작이 보이고, 취소와 진행 버튼, 고칠 점을 적는 칸이 있다.',
+s1:'묻는 것은 처음 한 번',
+s1p:'요청을 어떻게 이해했고 무엇을 할지 보여 줍니다. 다르면 바로 입력해 고칠 수 있습니다. 한번 진행하면 앱별 허용 요청이나 중간 확인도 나오지 않습니다.',
+s2:'되돌릴 수 없는 조작은 미리 보여 줌',
+s2p:'전송, 구매, 삭제 등은 시작하기 전에 목록으로 보여 줍니다. 목록에 없는 유형의 조작이 필요해지면 실행하지 않고 남겨 두었다가 마지막에 알려 줍니다.',
+s3:'마우스나 키보드를 쓰면 멈춤',
+s3p:'직접 조작을 시작하면 Kestrel이 멈춥니다. Esc를 누르면 해당 작업을 중단합니다.',
+ph:'9가지 작업에 걸린 시간',
+pl:'요청한 뒤 Claude가 끝났다고 응답할 때까지의 시간입니다.',
+pn:'2026년 12월 23일, 개발용 PC 1대와 전용 시험 페이지에서 측정했습니다. 두 번째 측정이 중간에 중단되어 각 1~2회 기록입니다(2회는 평균값). 이전 버전은 27회 중 24회 성공했습니다. 평소 쓰는 앱에서의 성공률이나 다른 제품과의 차이는 측정하지 않았습니다. 측정 이후, 시작 전에 이해한 내용을 보여 주는 단계가 추가되었습니다. 추가된 버전으로 5가지를 1회씩 시험했고 모두 성공했으며, 소요 시간은 1.7~9.9초였습니다(사용자 응답 대기 시간 제외).',
+runs:['견적 카드를 ‘완료’ 칸으로 옮기기','알림을 닫고 이어서 읽기','가장 빠른 공 누르기','회의실 예약하기','음량을 70으로 바꾸고 저장하기','재고가 가장 적은 품목 보충하기','오류를 고쳐 전화번호 등록하기','3개 화면의 배송 절차 마치기','설명서의 마지막 번호 찾아 대조하기'],
+qh:'짧은 지시는 AI에 묻지 않습니다',
+ql:'‘모두 선택’처럼 해석의 여지가 없는 지시는 PC에서 바로 실행합니다.',
+quick:['모두 선택','등록 버튼 누르기','아래로 스크롤'],
+ch:'연결 방법',
+cl:'GitHub에서 소스를 받아 build.ps1을 실행하면 kestrel.exe가 만들어집니다. Windows에 포함된 컴파일러를 사용합니다.',
+c1:'다음 명령을 한 번 실행하고 새 세션을 여세요.',
+copy:'복사',
+c2:'Claude 채팅',
+c2p:'데스크톱 앱용 설치 파일을 준비하고 있습니다.',
+c3:'단독 사용',
+c3p:'kestrel.exe를 실행하고 화면 아래 입력줄에 할 일을 입력한 뒤 Enter를 누르세요. Ctrl+Alt+Space로 표시하거나 숨길 수 있습니다.',
+c4:'필요한 것',
+c4p:'Windows와 로그인된 Claude Code. API 키는 필요 없으며 Claude 요금제의 사용량을 씁니다.',
+toolh:'Claude가 쓰는 6가지 도구',
+tools:['화면, 요소 번호, 움직임 보기. 두 번째부터는 바뀐 곳만','여러 조작을 이어서 실행하고 결과까지 대조','색이나 문구가 조건에 맞는 순간 실행','작업을 통째로 맡기기','절차에 이름을 붙여 저장하고 다시 실행','시작하기 전에 이해한 내용을 공유'],
+xh:'아직 못 하는 일',
+x1:'여러 모니터를 동시에 보기. 하나씩 바꿔 가며 씁니다.',
+x2:'관리자 권한으로 실행한 창 조작하기.',
+x3:'위험한 조작을 모두 알아채기. 버튼 이름과 화면 텍스트로 판단하므로 중요한 작업은 지켜봐 주세요.',
+x4:'화면을 PC 밖으로 보내지 않기. 화면에 보이는 이미지는 Claude를 제공하는 Anthropic으로 전송됩니다. 숨기고 싶은 앱은 설정에서 검게 가릴 수 있습니다.',
+x5:'기록을 전혀 남기지 않기. 입력한 텍스트는 가리지만, 요청 내용과 누른 버튼 이름은 PC에 남습니다.',
+x6:'중국어나 한국어로 쓴 짧은 지시를 AI 없이 실행하기. 아직 일본어와 영어만 지원합니다.',
+foot:'Anthropic의 공식 제품이 아닙니다. 입력줄 디자인은 cmdk, 색상은 Radix Colors, 아이콘은 Lucide를 참고했습니다.',
+copied:'복사했습니다',
+sel:'선택했습니다. Ctrl+C로 복사하세요',
+d1:['예약하기','예약자 스즈키, 4명, 오후, 프로젝터 사용으로 회의실 예약해 줘',['화면을 봄','예약자에 ‘스즈키’','인원을 ‘4명’으로','‘오후’ 선택','프로젝터에 체크','‘예약’을 누름','예약 완료 표시 확인']],
+d2:['오류 고치기','전화번호 090-1234-5678 등록해 줘',['화면을 봄','전화번호 입력','‘등록’을 누름','화면의 오류를 확인함','하이픈을 빼고 다시 입력','다시 ‘등록’','등록 완료 표시 확인'],'연락처 등록','전화번호','등록','오류: 숫자만 입력하세요','등록되었습니다'],
+d3:['움직이는 공 누르기','가장 빨리 움직이는 공을 클릭해 줘',['공 3개의 속도를 읽음','초록 공의 현재 위치를 누름','완료'],'공 3개']}};
+let L,D;const sec=x=>x.toFixed(2)+D.u,TM=[.94,1.01,1.5,2.05,2.57,5.07,5.58,6.45,6.63],AT=[.87,.91,.96,.99,1.03];
+const cur='<svg class="cur" id="cur" viewBox="0 0 24 24"><path d="M13.97 15.76a3 3 0 0 1 1.8-1.8l5.71-2.08a1 1 0 0 0-.1-1.8l-17-7a1 1 0 0 0-1.3 1.3l7 17a1 1 0 0 0 1.86-.04z"/></svg>';
+const set=(i,t)=>$(i).textContent=t,on=i=>$(i).classList.add('on');
+const form=(p,h)=>{const F=D.form,n=i=>h==='h4'?` data-n="${i}"`:'';return `<${h}>${F[0]}</${h}><div class="f">${F[1]}<i id="${p}1"${n(1)}></i></div><div class="f">${F[2]}<i id="${p}2"${n(2)}>${F[3]}</i></div><div class="opt"><span id="${p}3"><i></i>${F[4]}</span><span id="${p}4"${n(3)}><i></i>${F[5]}</span><span id="${p}5"${n(4)}><i class="sq"></i>${F[6]}</span></div><div class="row"><span class="go" id="${p}6"${n(5)}>${F[7]}</span><span class="good" id="${p}7"></span></div>`};
+const fill=(p,i)=>[()=>set(p+1,D.form[9]),()=>set(p+2,D.form[10]),()=>on(p+4),()=>on(p+5),()=>set(p+7,D.form[8])][i]();
+// 仕組み
+let st=1,tm=[];const later=(f,ms)=>tm.push(setTimeout(f,ms));
+const go=(n,auto)=>{tm.forEach(clearTimeout);tm=[];st=n;const F=D.form;$('stage').dataset.s=n;$('card').innerHTML=form('m','h4');[...$('steps').children].forEach((b,i)=>b.setAttribute('aria-pressed',i+1===n));
+const names=[F[1],F[2],F[5],F[6],F[7]],cmd=[['fill',F[1],F[9]],['fill',F[2],F[10]],['click',F[5]],['click',F[6]],['click',F[7]]],t=x=>`<p class="t">${x}</p>`;
+$('panel').innerHTML=[()=>t(D.p1)+D.p1b,()=>t(D.p2)+'<ul>'+names.map((x,i)=>`<li><b>${i+1}</b><code>${D.kinds[i]}　${x}</code></li>`).join('')+'</ul>',()=>t(D.p3)+'<ul>'+D.p3b.map((x,i)=>`<li><b>${i+1}</b><code>${x}</code></li>`).join('')+'</ul>',()=>t(D.p4)+'<ul>'+cmd.map((c,i)=>`<li class="${calm?'':'wait'}"><code translate="no">${JSON.stringify(c)}</code><time class="num">${sec(AT[i])}</time></li>`).join('')+'</ul>',()=>t(D.p5)+`<code style="font:14px/1.7 var(--mono);overflow-wrap:anywhere">${JSON.stringify(['expect',{ok:[F[8]]}])}</code><div class="fork"><div><b>${D.ok}</b>${D.okb}</div><div><b>${D.ng}</b>${D.ngb}</div></div>`][n-1]();
+if(n===5)for(let i=0;i<5;i++)fill('m',i);
+if(n===4)for(let i=0;i<5;i++){const f=()=>{fill('m',i);$('panel').querySelectorAll('li')[i].classList.remove('wait')};calm?f():later(f,400+(AT[i]-AT[0])*14000)}
+if(auto&&n<5)later(()=>go(n+1,1),n===4?4200:2800)};
+$('flow').onclick=()=>go(1,1);
+// 再生
+let S,s,t,k,last,raf,rate=1;
+const build=()=>S=[
+{d:D.d1,end:2.05,html:form('a','h3'),ev:[[.02],...AT.map((x,i)=>[x,['a1','a2','a4','a5','a6'][i],()=>fill('a',i)]),[2.05]]},
+{d:D.d2,end:5.58,html:`<h3>${D.d2[3]}</h3><div class="f">${D.d2[4]}<i id="a1"></i></div><div class="row" style="margin-top:18px"><span class="go" id="a6">${D.d2[5]}</span></div><p id="a7" style="margin-top:18px"></p>`,
+ ev:[[.02],[.86,'a1',()=>set('a1','090-1234-5678')],[.91,'a6',()=>{set('a7',D.d2[6]);$('a7').className='bad'}],[1.88],[3.77,'a1',()=>set('a1','09012345678')],[3.81,'a6',()=>{set('a7',D.d2[7]);$('a7').className='good'}],[5.58]]},
+{d:D.d3,end:1.5,html:`<h3>${D.d3[3]}</h3>`+[['#dd3333',70],['#22aa77',150],['#3366cc',230]].map((b,i)=>`<span class="ball" id="b${i}" style="top:${b[1]}px;background:${b[0]}"></span>`).join(''),
+ ev:[[.17],[1.01,'b1',()=>$('b1').style.boxShadow='0 0 0 5px #17181a'],[1.5]],tick(t){const W=$('sheet').clientWidth-90;[70,260,120].forEach((v,i)=>{const z=((t+.6)*v/680*W)%(2*W);$('b'+i).style.transform=`translateX(${22+(z<W?z:2*W-z)}px)`})}}];
+const move=id=>{const a=$(id).getBoundingClientRect(),b=$('sheet').getBoundingClientRect();$('cur').style.transform=`translate(${a.left-b.left+Math.min(a.width*.6,70)}px,${a.top-b.top+a.height*.5}px)`};
+const step=to=>{t=Math.min(to,s.end);s.tick?.(t);while(k<s.ev.length&&s.ev[k][0]<=t+1e-9){const l=s.d[2][k],[e,id,f]=s.ev[k++];f?.();if(id)move(id);$('now').textContent=sec(e)+'　'+l}$('sec').textContent=sec(t);$('track').firstChild.style.transform=`scaleX(${t/s.end})`};
+const loop=n=>{step(t+Math.min(n-last,100)/1000*rate);last=n;if(t<s.end)raf=requestAnimationFrame(loop)};
+const play=(x=s,still)=>{cancelAnimationFrame(raf);s=x;t=k=0;$('sheet').innerHTML=s.html+cur;$('cur').style.transform=`translate(${$('sheet').clientWidth*.8}px,250px)`;$('ask').textContent=s.d[1];$('now').textContent='';$('track').innerHTML='<b></b>'+s.ev.filter(e=>e[1]).map(e=>`<i style="left:${e[0]/s.end*100}%"></i>`).join('');
+[...$('pick').children].forEach((b,i)=>b.setAttribute('aria-pressed',S[i]===s));if(still)step(s.end);else{step(0);last=performance.now();raf=requestAnimationFrame(loop)}};
+$('again').onclick=()=>play();$('slow').onclick=e=>{rate=rate===1?.2:1;e.currentTarget.setAttribute('aria-pressed',rate!==1);play()};
+$('copy').onclick=async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText($('cmd').textContent);b.textContent=D.copied}catch{getSelection().selectAllChildren($('cmd'));b.textContent=D.sel}setTimeout(()=>b.textContent=D.copy,2200)};
+// 言語
+const FONT={zh:'Noto+Sans+SC',ko:'Noto+Sans+KR'},FACE={zh:'"Noto Sans SC","Microsoft YaHei","PingFang SC",sans-serif',ko:'"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif'};
+const lang=x=>{L=T[x]?x:'en';D=T[L];const h=document.documentElement;h.lang=L==='zh'?'zh-Hans':L;document.title=D.title;$('lang').value=L;
+if(FONT[L]&&!$('font-'+L)){const l=document.createElement('link');l.id='font-'+L;l.rel='stylesheet';l.href=`https://fonts.googleapis.com/css2?family=${FONT[L]}:wght@400;700;800&display=swap`;document.head.append(l)}FACE[L]?h.style.setProperty('--face',FACE[L]):h.style.removeProperty('--face');
+document.querySelectorAll('[data-t]').forEach(e=>e.innerHTML=D[e.dataset.t]);{const i=document.querySelector('[data-alt]');i.alt=D.alt;i.src=`bar-ask-${L}.png`;i.height=/en|ko/.test(L)?352:310}
+$('steps').innerHTML=D.steps.map((x,i)=>`<button type="button"><b><i>${i+1}</i>${x[0]}</b><span>${x[1]}</span></button>`).join('');[...$('steps').children].forEach((b,i)=>b.onclick=()=>go(i+1));go(st);
+$('ticks').innerHTML=AT.map(x=>`<i style="left:${x/2.05*100}%"></i>`).join('');$('axis').innerHTML=[0,.87,2.05].map((x,i)=>`<span style="${i===1?'left:42.4%':''}">${sec(x)}</span>`).join('');
+const A=`<i>${D.think}</i>`,P=`<i class="p">${D.act}</i>`;$('va').innerHTML=(A+P).repeat(5);$('vb').innerHTML=A+P.repeat(5)+A;
+$('runs').innerHTML=D.runs.map((n,i)=>`<li class="${TM[i]<2.06?'q':''}"><span>${n}</span><div><i style="width:${TM[i]/6.63*72}%"></i>${sec(TM[i])}</div></li>`).join('');
+$('quick').innerHTML=D.quick.map((n,i)=>`<li>${n}<span>${sec([.08,.25,.49][i])}</span></li>`).join('');
+$('tools').innerHTML=['look','act','reflex','task','recipe','agree'].map((n,i)=>`<tr><td translate="no">${n}</td><td>${D.tools[i]}</td></tr>`).join('');
+const w=S?S.indexOf(s):0;build();$('pick').innerHTML=S.map(x=>`<button type="button">${x.d[0]}</button>`).join('');[...$('pick').children].forEach((b,i)=>b.onclick=()=>play(S[i]));play(S[w],calm)};
+$('lang').onchange=e=>{lang(e.target.value);try{localStorage.setItem('kestrel-lang',L)}catch{}};
+let first=new URLSearchParams(location.search).get('lang');if(!T[first])try{first=localStorage.getItem('kestrel-lang')}catch{}
+lang(first);
+}
+</script></body></html>

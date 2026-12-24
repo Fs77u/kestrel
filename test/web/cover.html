@@ -1,0 +1,6 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><title>試験場 重なり</title>
+<style>body{font:18px sans-serif;margin:0;height:100vh}button{font:inherit;padding:14px 24px;cursor:pointer;position:absolute;left:60px}#a{top:80px}#b{top:260px}#c{top:440px}
+.v{position:absolute;left:0;width:700px;height:120px}#va{top:50px;background:#36f2;pointer-events:none}#vb{top:230px;background:#f632}p{position:absolute;top:0;left:60px}</style>
+<p id="log">記録: なし</p><button id="a">飾りの下</button><button id="b">幕の下</button><button id="c">そのまま</button>
+<div class="v" id="va" role="group"><i></i></div><div class="v" id="vb" role="group"><i></i></div>
+<script>document.querySelectorAll('button').forEach(b=>b.onclick=()=>{log.textContent='記録: '+b.textContent;document.title='試験場 重なり '+b.textContent})</script></html>
