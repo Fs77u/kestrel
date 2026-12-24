@@ -36,7 +36,7 @@ namespace Kestrel
                 if (Native.GetForegroundWindow() == h) return true;
                 if (i == 0) { Native.SetForegroundWindow(h); Thread.Sleep(4); if (Native.GetForegroundWindow() == h) return true; }      // しばらく入力が無ければ、頼むだけで出せる。先にキーを送ると、その機会を逃す
                 Key(0xFC, true); Key(0xFC, false);       // 前面切替の許可を得るための無害なキー
-                if (i == 2 && Regex.IsMatch(Native.Class(Native.GetForegroundWindow()), "^(XamlExplorerHostIslandWindow|MultitaskingViewFrame|TaskListThumbnailWnd)$")) { Key(0x1B, true); Key(0x1B, false); Thread.Sleep(250); }      // 窓の切り替え画面が開いていると、どの窓も前に出せない
+                if ((i == 2 || i == 4) && Regex.IsMatch(Native.Class(Native.GetForegroundWindow()), "^(XamlExplorerHostIslandWindow|MultitaskingViewFrame|TaskListThumbnailWnd)$")) { Key(0x1B, true); Key(0x1B, false); var o = Native.GetForegroundWindow(); for (int k = 0; k < 30 && Native.GetForegroundWindow() == o; k++) Thread.Sleep(20); }      // 窓の切り替え画面が開いていると、どの窓も前に出せない
                 Native.SetForegroundWindow(h); Thread.Sleep(i == 0 ? 8 : 30);
             }
             return Native.GetForegroundWindow() == h;
