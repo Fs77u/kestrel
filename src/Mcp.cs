@@ -91,14 +91,32 @@ namespace Kestrel
                 catch (Exception e) { Log.W("接続の終わり: " + e.Message); }
                 closed = true; if (o.Deal != null) { o.Deal = null; face.State("idle"); } if (Eye.Org != System.Drawing.Point.Empty) try { o.Do("display", new object[] { "display", "auto" }); } catch { } if (Hand.Held) try { Hand.Button(false); } catch { } Log.W("切断");
             }
+            // MCP の elicitation。道具の引数ではなく接続先の画面で利用者本人に尋ねるので、Claude が承認を名乗ることはできない
+            readonly Dictionary<string, Far> asks = new Dictionary<string, Far>();
+            Far Ask(string q)
+            {
+                string id = "ask-" + Guid.NewGuid().ToString("N"), go = L.T("go"), no = L.T("cancel"); var f = new Far(); lock (asks) asks[id] = f;
+                f.Drop = () => { bool open; lock (asks) open = asks.Remove(id); if (open) Send(O("jsonrpc", "2.0", "method", "notifications/cancelled", "params", O("requestId", id))); };
+                Send(O("jsonrpc", "2.0", "id", id, "method", "elicitation/create", "params", O("mode", "form", "message", q, "requestedSchema", O("type", "object", "properties",
+                    O("answer", O("type", "string", "title", "Kestrel", "enum", new[] { go, no }), "change", O("type", "string", "title", L.T("change"))), "required", new[] { "answer" })))); return f;
+            }
+            void Answer(string id, Dictionary<string, object> m)
+            {
+                Far f; lock (asks) { if (!asks.TryGetValue(id, out f)) return; asks.Remove(id); } object v; var r = m.TryGetValue("result", out v) ? v as Dictionary<string, object> : null; string act = r == null ? "" : S(r, "action");
+                if (act == "decline") { f.Said = true; return; } var c = act == "accept" && r.TryGetValue("content", out v) ? v as Dictionary<string, object> : null; string a = c == null ? "" : S(c, "answer"), fix = c == null ? "" : S(c, "change").Trim();
+                if (a == L.T("cancel")) f.Said = true; else if (a != L.T("go")) { f.Lost = true; Log.W("離れた所では尋ねられなかった: " + (act == "" ? "エラー" : act)); }      // 閉じただけ・中身の無い返事は、承認とみなさずバーで待つ
+                else { if (fix != "") f.Fix = fix; else f.Yes = true; f.Said = true; }
+            }
             void Handle(Dictionary<string, object> m)
             {
                 object id, mt, v; m.TryGetValue("id", out id); m.TryGetValue("method", out mt); var ps = m.TryGetValue("params", out v) && v is Dictionary<string, object> ? (Dictionary<string, object>)v : new Dictionary<string, object>();
+                if (mt == null && (m.ContainsKey("result") || m.ContainsKey("error"))) { Answer(Convert.ToString(id), m); return; }
                 Action<object> reply = x => Send(O("jsonrpc", "2.0", "id", id, "result", x));
                 switch (mt as string)
                 {
                     case "initialize":
                         object ci; string who = ps.TryGetValue("clientInfo", out ci) && ci is Dictionary<string, object> && ((Dictionary<string, object>)ci).ContainsKey("name") ? Convert.ToString(((Dictionary<string, object>)ci)["name"]) : ""; o.Who = who.IndexOf("code", StringComparison.OrdinalIgnoreCase) >= 0 ? "Claude Code" : "Claude"; Log.W("相手: " + who);
+                        if (ps.TryGetValue("capabilities", out v) && v is Dictionary<string, object> && ((Dictionary<string, object>)v).ContainsKey("elicitation")) o.Abroad = Ask;
                         reply(O("protocolVersion", ps.TryGetValue("protocolVersion", out v) ? v : "2025-06-18", "capabilities", O("tools", O()), "serverInfo", O("name", "kestrel", "title", "Kestrel", "version", "2.0.0"), "instructions", Intro)); break;
                     case "ping": reply(O()); break;
                     case "tools/list": reply(O("tools", Tools)); break;

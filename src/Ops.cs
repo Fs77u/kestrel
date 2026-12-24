@@ -22,6 +22,8 @@ namespace Kestrel
     public class View { public string Text; public List<Shot> Images = new List<Shot>(); public bool Diff; }
 
     // 操作の実行と、画面の報告。アプリ内の Pilot と、外から呼ばれる Mcp の両方がこれを使う
+    // 接続先(Claude Code など)を通して利用者に尋ねた返事。Said が真になるまでは未回答。Lost は尋ねる手段が無かったとき
+    public class Far { public volatile bool Said, Lost; public bool Yes; public string Fix; public Action Drop = () => { }; }
     public class Ops
     {
         public readonly Eye Eye; public readonly Reader Reader; public readonly Watcher Watch; public readonly IFace Face;
@@ -60,9 +62,14 @@ namespace Kestrel
             NeedDeal(); if (Grants.Add(k)) Log.W("使い始めたアプリ: " + AppName(h));     // 触っていないアプリは黒塗りのまま
         }
         // 外から呼ばれたときは、呼び出し側が待ちきれなくなる前に「返事なし」で返す
-        bool Asked(string q, bool light)
+        public Func<string, Far> Abroad;       // 離れた所(スマホなど)にいる利用者にも同じ計画を見せる。バーと、先に答えたほうを採る
+        bool Asked(string q, bool light, out string fix)
         {
-            double t = Eye.Now; bool late = false; bool ok = Face.Confirm(q, () => Halt() || (late = Grants != null && Eye.Now - t > 240000), light); if (late && !ok) throw new Refused(L.T("noreply")); return ok;
+            double t = Eye.Now; bool late = false, ok; var far = Abroad == null ? null : Abroad(q);
+            try { ok = Face.Confirm(q, () => Halt() || far != null && far.Said || (late = Grants != null && Eye.Now - t > (far != null && !far.Lost ? 1500000 : 240000)), light); } finally { if (far != null) far.Drop(); }
+            fix = Face.Fix; if (ok || fix != null) { Log.W("バーでの返事: " + (ok ? "進める" : "訂正")); return ok; } if (Halt()) return false;
+            if (far != null && far.Said) { Log.W("離れた所からの返事: " + (far.Yes ? "進める" : far.Fix != null ? "訂正" : "やめる")); fix = far.Fix; return far.Yes; }
+            if (late) throw new Refused(L.T("noreply")); return false;
         }
         void NeedDeal() { if (Deal == null) throw new OpError(Grants == null ? "まだ解釈を共有していない。最初に [\"plan\",\"解釈\",[取り消せない操作]] を書く" : "まだ解釈を共有していない。先に agree で、用件をどう受け取ったかを利用者に見せる"); }
         // 用件の解釈を利用者に見せ、合意を得る。確認はこの一度だけで、あとは最後まで止まらない
@@ -71,8 +78,8 @@ namespace Kestrel
             plan = (plan ?? "").Trim(); if (plan == "") throw new OpError("解釈が空"); if (plan.Length > 400) throw new OpError("解釈が長すぎる。400字までにまとめる");
             var items = Texts(firm); var kinds = new HashSet<string>();
             foreach (var x in items) { var k = Guard.Kinds(x.Split(':', '：')[0]); if (k.Count == 0 || x.IndexOfAny(new[] { ':', '：' }) < 0) throw new OpError("取り消せない操作は「種類: 内容」と書く。種類は " + Guard.KindList + "(英語なら " + Guard.KindListEn + ")。読めなかった物: " + x); kinds.UnionWith(k); }
-            string q = L.T("plan") + plan + "\n" + L.T("firm") + (items.Count == 0 ? L.T("none") : string.Join(" / ", items)); Face.State("confirm"); Log.W("解釈: " + q);
-            if (Unattended ? Only == null : !Asked(q, items.Count == 0 && Grants == null)) { string fix = Unattended ? null : Face.Fix; if (fix != null) throw new Fixed("利用者の訂正: " + fix + "。これに合わせて解釈を直し、もう一度見せる"); throw new Refused(L.T("declined")); }
+            string q = L.T("plan") + plan + "\n" + L.T("firm") + (items.Count == 0 ? L.T("none") : string.Join(" / ", items)); Deal = null; Face.State("confirm"); Log.W("解釈: " + q);
+            string fix = null; if (Unattended ? Only == null : !Asked(q, items.Count == 0 && Grants == null, out fix)) { if (fix != null) throw new Fixed("利用者の訂正: " + fix + "。これに合わせて解釈を直し、もう一度見せる"); throw new Refused(L.T("declined")); }
             puts.Clear(); Deal = new Deal { Text = plan, Kinds = kinds }; Watch.LastUser = -1e9; Face.State("act"); Log.W("合意: " + (kinds.Count == 0 ? "取り消せない操作なし" : string.Join(",", kinds)));
         }
         // 相手の窓を前に出し、操作してよいか確かめる

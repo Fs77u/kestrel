@@ -16,5 +16,6 @@ T("コマンド入力も見送る",E(()=>o.Check("コマンド画面に入力し
 foreach(var w in "送信 送る 投稿 公開 ツイート ポストする 返信する 購入 注文 支払 決済 振込 送金 申し込 申込 予約を確定 確定する 完全に削除 削除 消去 ごみ箱を空 初期化 フォーマット アンインストール 退会 解約 サインアウト ログアウト 同意 承認 許可 同期 サインイン ログイン 有効にする オンにする send post publish tweet reply buy purchase order pay checkout transfer delete remove erase discard format uninstall unsubscribe sync enable agree accept allow approve confirm submit".Split(' ')) if(Guard.Click(w)==null||Guard.Kinds(Guard.Click(w)).Count==0) T("種類が決まらない: "+w,false);
 foreach(var w in new[]{"sign out","log out","sign in","log in","turn on"}) if(Guard.Kinds(Guard.Click(w)).Count==0) T("種類が決まらない: "+w,false);
 foreach(var w in "同期 サインイン 同意 規約 プライバシー 削除 支払 購入 許可 送信 上書き 変更を破棄 sync consent terms privacy delete pay purchase permission overwrite discard".Split(' ')) if(Guard.Kinds("「"+w+"」に関する画面で「OK」を押します").Count==0) T("確認画面の種類が決まらない: "+w,false);
+f.Yes=false; T("次の計画を断ると、前の合意も消える",E(()=>o.Agree("別の用件",new object[0])).StartsWith("Refused")&&o.Deal==null); f.Yes=true;
 var b=new Ops(eye,o.Reader,o.Watch,f); b.Agree("開く",new object[0]); T("自分のバーで危険が無ければEnterで進める",f.Light); b.Agree("消す",new object[]{"削除: 下書き"}); T("取り消せない操作があればEnterでは進まない",!f.Light);
 Console.WriteLine(bad==0?"全部合格":"不合格 "+bad); Environment.Exit(bad); return bad; } } }
