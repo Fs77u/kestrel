@@ -169,8 +169,24 @@ namespace Kestrel
             lock (covers) for (int i = covers.Count - 1; i >= 0; i--) { l.AddRange(covers[i].R); if (covers[i].T < from) break; }   // from の時点で有効だった並びまで
             return l;
         }
+        // r が、by の四角をぜんぶ合わせた範囲に収まっているか
+        public static bool Inside(Rectangle r, List<Rectangle> by, int from = 0)
+        {
+            if (r.Width <= 0 || r.Height <= 0) return true;
+            for (int i = from; i < by.Count; i++)
+            {
+                var c = Rectangle.Intersect(r, by[i]); if (c.Width <= 0 || c.Height <= 0) continue;
+                return Inside(new Rectangle(r.X, r.Y, r.Width, c.Y - r.Y), by, i + 1) && Inside(new Rectangle(r.X, c.Bottom, r.Width, r.Bottom - c.Bottom), by, i + 1) && Inside(new Rectangle(r.X, c.Y, c.X - r.X, c.Height), by, i + 1) && Inside(new Rectangle(c.Right, c.Y, r.Right - c.Right, c.Height), by, i + 1);
+            }
+            return false;
+        }
+        // 少し前まで隠していた所が、今は隠れていないか。隠す所が増えただけなら、待っても見える物は変わらない
+        bool Uncovered()
+        {
+            lock (covers) { if (covers.Count == 0) return false; var now = covers[covers.Count - 1].R; double from = Now - Lag - 20; for (int i = covers.Count - 1; i >= 0; i--) { if (covers[i].R.Any(r => !Inside(r, now))) return true; if (covers[i].T < from) break; } return false; }
+        }
         // 窓の並びが落ち着くまで待つ
-        public void Calm(int max) { if (Hidden == null) return; double t0 = Now; Veil(); while (Now - t0 < max) { double t; lock (covers) t = covers.Count > 1 ? covers[covers.Count - 1].T : -1e9; if (Now - t > Lag + 20) return; Thread.Sleep(10); } }
+        public void Calm(int max) { if (Hidden == null) return; double t0 = Now; Veil(); while (Now - t0 < max && Uncovered()) Thread.Sleep(10); }
         void Mask(Graphics g, double k)
         {
             if (Hidden == null) return;
