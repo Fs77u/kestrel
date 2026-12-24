@@ -1,6 +1,6 @@
 // 離れた所からの返事(MCP の elicitation)の試験。バーは出るが、マウスは動かさない。使い方: node test/far.mjs
 import {spawn} from 'node:child_process';
-const p=spawn('./kestrel.exe',['--mcp','--lang','en','--pipe','kestrel.far.'+(process.argv[2]||'empty')],{stdio:['pipe','pipe','inherit']});let b='',id=0,bad=0,onAsk=()=>{},gone=[];const w=new Map();
+const p=spawn('./kestrel.exe',['--mcp','--lang','en','--pipe','kestrel.far.'+(process.argv[2]||'empty')],{stdio:['pipe','pipe','inherit'],env:{...process.env,CLAUDE_CONFIG_DIR:process.cwd()}});let b='',id=0,bad=0,onAsk=()=>{},gone=[];const w=new Map();
 const send=m=>p.stdin.write(JSON.stringify({jsonrpc:'2.0',...m})+'\n'),rpc=(method,params)=>new Promise(r=>{w.set(++id,r);send({id,method,params})}),wait=ms=>new Promise(r=>setTimeout(r,ms));
 p.stdout.setEncoding('utf8');p.stdout.on('data',d=>{b+=d;let i;while((i=b.indexOf('\n'))>=0){const m=JSON.parse(b.slice(0,i));b=b.slice(i+1);if(m.method==='elicitation/create')onAsk(m);else if(m.method==='notifications/cancelled')gone.push(m.params.requestId);else if(w.has(m.id)){w.get(m.id)(m);w.delete(m.id)}}});
 const T=(n,ok,x='')=>{console.log((ok?'○ ':'× ')+n,ok?'':x);if(!ok)bad++},call=async(name,a)=>{const r=(await rpc('tools/call',{name,arguments:a})).result;return {err:r.isError,t:r.content.map(c=>c.text||'').join('')}};

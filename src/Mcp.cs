@@ -33,6 +33,46 @@ namespace Kestrel
             pump(Console.OpenStandardInput(), p); pump(p, Console.OpenStandardOutput()); over.Wait(); Thread.Sleep(50); return 0;
         }
 
+        // Claude Code の PostToolUse フックから呼ばれる。利用者がチャットの質問で選んだ返事のうち、Kestrel の質問への物だけを本体へ渡す
+        public static int Answer()
+        {
+            try
+            {
+                string s = new StreamReader(Console.OpenStandardInput(), U8).ReadToEnd(); if (s.IndexOf("(Kestrel ") < 0) return 0;
+                using (var p = new NamedPipeClientStream(".", PipeName, PipeDirection.InOut)) { p.Connect(500); var j = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }; var b = U8.GetBytes(j.Serialize(O("jsonrpc", "2.0", "id", 1, "method", "kestrel/answer", "params", j.DeserializeObject(s))) + "\n"); p.Write(b, 0, b.Length); p.Flush(); new StreamReader(p, U8).ReadLine(); }
+            }
+            catch { }
+            return 0;
+        }
+        // フックが設定に入っているときだけ、チャットの質問を使う
+        static bool Hooked()
+        {
+            try { string d = Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR"); if (string.IsNullOrEmpty(d)) d = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude"); string t = File.ReadAllText(Path.Combine(d, "settings.json")); return t.Contains("AskUserQuestion") && t.Contains("--answer") && t.IndexOf("kestrel", StringComparison.OrdinalIgnoreCase) >= 0; } catch { return false; }
+        }
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool GetNamedPipeClientProcessId(IntPtr pipe, out uint pid);
+        [System.Runtime.InteropServices.DllImport("ntdll.dll")] static extern int NtQueryInformationProcess(IntPtr h, int c, IntPtr[] info, int size, out int len);
+        // 返事を運べるのは、Claude Code が直接起動した自分自身だけ。シェルから呼んだ物は使わない
+        static bool FromClaude(Stream io)
+        {
+            try
+            {
+                uint pid; int n; if (!GetNamedPipeClientProcessId(((NamedPipeServerStream)io).SafePipeHandle.DangerousGetHandle(), out pid)) return false; var c = Process.GetProcessById((int)pid); if (!string.Equals(c.MainModule.FileName, Process.GetCurrentProcess().MainModule.FileName, StringComparison.OrdinalIgnoreCase)) return false;
+                var i = new IntPtr[6]; if (NtQueryInformationProcess(c.Handle, 0, i, IntPtr.Size * 6, out n) != 0) return false; var up = Process.GetProcessById(i[5].ToInt32()); Log.W("返事の運び手: " + up.ProcessName); return up.StartTime <= c.StartTime && up.ProcessName.Equals("claude", StringComparison.OrdinalIgnoreCase);
+            }
+            catch (Exception e) { Log.W("返事の運び手が分からない: " + e.Message); return false; }
+        }
+        static bool Heard(Dictionary<string, object> ps)
+        {
+            Func<object, string, object> g = (x, k) => { var d = x as Dictionary<string, object>; object r; return d != null && d.TryGetValue(k, out r) ? r : null; };
+            if (Convert.ToString(g(ps, "hook_event_name")) != "PostToolUse" || Convert.ToString(g(ps, "tool_name")) != "AskUserQuestion") return false; object inp = g(ps, "tool_input"), res = g(ps, "tool_response"); bool any = false;
+            foreach (var q in Ops.Arr(g(inp, "questions")) ?? new object[0])
+            {
+                string t = Convert.ToString(g(q, "question")); var a = g(g(res, "answers"), t) ?? g(g(inp, "answers"), t); var note = g(g(g(res, "annotations"), t), "notes"); var ls = (Ops.Arr(g(q, "options")) ?? new object[0]).Select(x => Convert.ToString(g(x, "label"))).ToArray();
+                List<Session> all; lock (live) all = live.ToList(); foreach (var s in all) if (s.Heard(t, ls, Convert.ToString(a), Convert.ToString(note))) any = true;
+            }
+            return any;
+        }
+
         static readonly List<Session> live = new List<Session>();
         public static void StopAll() { lock (live) foreach (var s in live) s.Stop(); }
         // 外から頼まれた用件の途中でバーに書かれた文は、その用件への追加指示として渡す
@@ -70,7 +110,7 @@ namespace Kestrel
                 "rules", O("type", "array", "description", "[{\"if\":[条件],\"do\":操作,\"cooldown\":ミリ秒}]", "items", O("type", "object")), "until", O("type", "object", "description", "この条件を満たしたら終わる"), "ms", P("number", "上限ミリ秒(既定20000)"), "max", P("number", "動く回数の上限")),
             Tool("task", "丸ごと任せる", "用件を文章で渡すと、Kestrelの速い操作役(Claude Haiku。詰まると Sonnet)が画面を見ながら最後まで進め、結果を返す。利用者の Claude の利用枠を使う。goal を省くと進行中の用件の続きを待つ。", false, new string[0], "goal", P("string", "用件。必要な値や条件はすべて書く"), "model", O("type", "string", "enum", new[] { "haiku", "sonnet" }), "wait", P("number", "待つ秒数(既定45)。過ぎたら途中経過を返す")),
             Tool("recipe", "手順を覚える", "決まった手順を名前で覚え、Claude を通さずに再生する。steps は act と同じ形で、相手は番号や座標ではなく名前で指す。{宛名} のように書いた所は run のとき with で埋める。", false, new[] { "do" }, "do", O("type", "string", "enum", new[] { "list", "save", "run", "delete" }), "name", P("string", "手順の名前"), "steps", Arrays("save で覚える手順"), "with", O("type", "object", "description", "run で埋める値")),
-            Tool("agree", "解釈を共有する", "新しい用件の最初に1回だけ呼ぶ。用件をどう受け取り、何をするかを利用者のバーに見せて合意を得る。違えば利用者がその場で直した文が返るので、直してもう一度呼ぶ。合意の後は途中の確認が出ない。同じ用件の途中では呼ばない。", false, new string[0], "finished", P("string", "用件が全部済んだときだけ、結果を一言で書いて渡す。バーが閉じ、合意も終わる。ほかの項目は付けない"), "understanding", P("string", "利用者の言葉での解釈。何をして、どうなれば終わりか。迷った点はどちらに決めたか。1〜3文"), "irreversible", O("type", "array", "items", O("type", "string"), "description", "行う予定の取り消せない操作を「種類: 内容」で全部。種類は " + Guard.KindList + "(英語なら " + Guard.KindListEn + ")。例 [\"送信: 田中さんへ見積書を添付して\"]。無ければ []")),
+            Tool("agree", "解釈を共有する", "新しい用件の最初に1回だけ呼ぶ。用件をどう受け取り、何をするかを利用者のバーに見せて合意を得る。違えば利用者がその場で直した文が返るので、直してもう一度呼ぶ。合意の後は途中の確認が出ない。同じ用件の途中では呼ばない。チャットで尋ねるよう返ったら、その質問をそのまま出し、返事の後に同じ内容でもう一度呼ぶ。", false, new string[0], "bar", P("boolean", "true ならチャットではなくPCのバーで尋ねる"), "finished", P("string", "用件が全部済んだときだけ、結果を一言で書いて渡す。バーが閉じ、合意も終わる。ほかの項目は付けない"), "understanding", P("string", "利用者の言葉での解釈。何をして、どうなれば終わりか。迷った点はどちらに決めたか。1〜3文"), "irreversible", O("type", "array", "items", O("type", "string"), "description", "行う予定の取り消せない操作を「種類: 内容」で全部。種類は " + Guard.KindList + "(英語なら " + Guard.KindListEn + ")。例 [\"送信: 田中さんへ見積書を添付して\"]。無ければ []")),
         };
 
         public class Session
@@ -78,6 +118,7 @@ namespace Kestrel
             readonly Stream io; readonly Pilot pilot; readonly IFace face; readonly string dir; readonly Ops o; readonly Back back; readonly object wr = new object(); volatile bool stop, closed; string running;
             static JavaScriptSerializer J() { return new JavaScriptSerializer { MaxJsonLength = int.MaxValue, RecursionLimit = 100 }; }
             public Session(Stream s, Pilot p, IFace f, string d, bool unattended) { io = s; pilot = p; face = f; dir = d; o = new Ops(p.Eye, p.Reader, p.Watch, f) { Grants = new HashSet<string>(), Halt = () => stop || closed, Unattended = unattended }; back = new Back(o); }
+            public bool Heard(string q, string[] ls, string a, string note) { return o.Heard(q, ls, a, note); }
             string extra; bool halted;
             public void Stop() { stop = true; if (o.Deal != null) { o.Deal = null; halted = true; face.State("idle"); } }
             public bool Take(string t) { if (o.Deal == null) return false; extra = (extra == null ? "" : extra + " / ") + t; stop = true; return true; }
@@ -115,10 +156,11 @@ namespace Kestrel
                 switch (mt as string)
                 {
                     case "initialize":
-                        object ci; string who = ps.TryGetValue("clientInfo", out ci) && ci is Dictionary<string, object> && ((Dictionary<string, object>)ci).ContainsKey("name") ? Convert.ToString(((Dictionary<string, object>)ci)["name"]) : ""; o.Who = who.IndexOf("code", StringComparison.OrdinalIgnoreCase) >= 0 ? "Claude Code" : "Claude"; Log.W("相手: " + who);
+                        object ci; string who = ps.TryGetValue("clientInfo", out ci) && ci is Dictionary<string, object> && ((Dictionary<string, object>)ci).ContainsKey("name") ? Convert.ToString(((Dictionary<string, object>)ci)["name"]) : ""; o.Who = who.IndexOf("code", StringComparison.OrdinalIgnoreCase) >= 0 ? "Claude Code" : "Claude"; if (o.Who == "Claude Code") o.ByChat = Hooked; Log.W("相手: " + who);
                         if (ps.TryGetValue("capabilities", out v) && v is Dictionary<string, object> && ((Dictionary<string, object>)v).ContainsKey("elicitation")) o.Abroad = Ask;
                         reply(O("protocolVersion", ps.TryGetValue("protocolVersion", out v) ? v : "2025-06-18", "capabilities", O("tools", O()), "serverInfo", O("name", "kestrel", "title", "Kestrel", "version", "2.0.0"), "instructions", Intro)); break;
                     case "ping": reply(O()); break;
+                    case "kestrel/answer": reply(O("ok", FromClaude(io) && Mcp.Heard(ps))); break;
                     case "tools/list": reply(O("tools", Tools)); break;
                     case "notifications/cancelled": object rid; if (ps.TryGetValue("requestId", out rid) && Convert.ToString(rid) == running) { stop = true; if (pilot.Running && pilot.O.Grants == o.Grants) pilot.Stop(); } break;
                     case "tools/call": new Thread(() => Call(id, ps, reply)) { IsBackground = true }.Start(); break;
@@ -144,10 +186,11 @@ namespace Kestrel
                         case "act": err = !Act(a, text, shots); break;
                         case "reflex": var d = new Dictionary<string, object>(a); err = !Run(new List<object[]> { new object[] { "reflex", d } }, null, text); Show("auto", text, shots); break;
                         case "recipe": Recipe(a, text, shots, ref err); break;
-                        case "agree": halted = false; string fin = S(a, "finished"); if (fin != "") { o.Deal = null; face.Say(fin); text.Append("終わった"); break; } object fm; a.TryGetValue("irreversible", out fm); o.Agree(S(a, "understanding"), fm); text.Append("合意した。この用件の間は確認が出ない。最後まで進める"); break;
+                        case "agree": halted = false; string fin = S(a, "finished"); if (fin != "") { o.Deal = null; face.Say(fin); text.Append("終わった"); break; } object fm; a.TryGetValue("irreversible", out fm); o.Agree(S(a, "understanding"), fm, B(a, "bar")); text.Append("合意した。この用件の間は確認が出ない。最後まで進める"); break;
                         default: throw new OpError("知らない道具: " + name);
                     }
                 }
+                catch (Later e) { text.Append(e.Message); }
                 catch (Refused e) { err = true; text.Append(e.Message).Append("。別の方法で同じことを試みず、利用者に確かめる"); }
                 catch (OpError e) { err = true; text.Append("失敗: ").Append(e.Message); }
                 catch (Exception e) { err = true; Log.W(name + ": " + e); text.Append("失敗: ").Append(e.Message); }

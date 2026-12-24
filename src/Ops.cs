@@ -24,8 +24,26 @@ namespace Kestrel
     // 操作の実行と、画面の報告。アプリ内の Pilot と、外から呼ばれる Mcp の両方がこれを使う
     // 接続先(Claude Code など)を通して利用者に尋ねた返事。Said が真になるまでは未回答。Lost は尋ねる手段が無かったとき
     public class Far { public volatile bool Said, Lost; public bool Yes; public string Fix; public Action Drop = () => { }; }
+    // Claude のチャットの質問で返事をもらうときの控え。返事は Claude の言葉ではなく、Claude Code のフックから届く
+    public class Slip { public string Q, Shown; public double At; public volatile bool Said; public bool Yes; public string Fix; }
+    public class Later : Exception { public Later(string m) : base(m) { } }
     public class Ops
     {
+        public Func<bool> ByChat; public volatile Slip Slip;
+        static string Flat(string s) { return Regex.Replace(s ?? "", @"\s+", ""); }
+        // 質問の文がこちらの出した物と一字一句同じで、選択肢も2つきりのときだけ返事と認める
+        public bool Heard(string q, string[] labels, string answer, string note)
+        {
+            var s = Slip; string go = L.T("go"), no = L.T("cancel"); if (s == null || s.Said || Eye.Now - s.At > 1800000 || Flat(q) != Flat(s.Shown)) return false;
+            if (labels.Length != 2 || !labels.Contains(go) || !labels.Contains(no) || string.IsNullOrWhiteSpace(answer)) { Log.W("チャットの返事を使わない: 選択肢か返事の形が違う"); return false; }
+            note = (note ?? "").Trim(); if (answer == go && note == "") s.Yes = true; else if (answer != no) s.Fix = answer == go ? note : answer.Trim(); s.Said = true; Log.W("チャットの返事: " + (s.Yes ? "進める" : s.Fix != null ? "訂正" : "やめる")); return true;
+        }
+        bool Chatted(string q, out string fix)
+        {
+            fix = null; var s = Slip; if (s != null && s.Q == q && s.Said && Eye.Now - s.At <= 1800000) { Slip = null; fix = s.Fix; return s.Yes; }
+            bool again = s != null && s.Q == q && !s.Said && Eye.Now - s.At <= 1800000; if (!again) Slip = s = new Slip { Q = q, Shown = q + "\n(Kestrel " + Guid.NewGuid().ToString("N").Substring(0, 6) + ")", At = Eye.Now };
+            throw new Later((again ? "返事がまだ届いていない。" : "") + "まだ合意していない。次の質問を AskUserQuestion で1つだけ、文も選択肢も変えずに出す。返事が来たら、同じ understanding と irreversible で agree をもう一度呼ぶ(返事はKestrelに直接届く)。AskUserQuestion が使えないときだけ、agree に bar:true を付けてPCのバーで尋ねる。\nheader: Kestrel\noptions: " + L.T("go") + " / " + L.T("cancel") + "\nquestion:\n" + s.Shown);
+        }
         public readonly Eye Eye; public readonly Reader Reader; public readonly Watcher Watch; public readonly IFace Face;
         public Func<bool> Halt = () => false; public bool Unattended;
         public static readonly object Turn = new object();      // マウスは1つなので、操作は同時に1つだけ
@@ -73,13 +91,13 @@ namespace Kestrel
         }
         void NeedDeal() { if (Deal == null) throw new OpError(Grants == null ? "まだ解釈を共有していない。最初に [\"plan\",\"解釈\",[取り消せない操作]] を書く" : "まだ解釈を共有していない。先に agree で、用件をどう受け取ったかを利用者に見せる"); }
         // 用件の解釈を利用者に見せ、合意を得る。確認はこの一度だけで、あとは最後まで止まらない
-        public void Agree(string plan, object firm)
+        public void Agree(string plan, object firm, bool bar = false)
         {
             plan = (plan ?? "").Trim(); if (plan == "") throw new OpError("解釈が空"); if (plan.Length > 400) throw new OpError("解釈が長すぎる。400字までにまとめる");
             var items = Texts(firm); var kinds = new HashSet<string>();
             foreach (var x in items) { var k = Guard.Kinds(x.Split(':', '：')[0]); if (k.Count == 0 || x.IndexOfAny(new[] { ':', '：' }) < 0) throw new OpError("取り消せない操作は「種類: 内容」と書く。種類は " + Guard.KindList + "(英語なら " + Guard.KindListEn + ")。読めなかった物: " + x); kinds.UnionWith(k); }
             string q = L.T("plan") + plan + "\n" + L.T("firm") + (items.Count == 0 ? L.T("none") : string.Join(" / ", items)); Deal = null; Face.State("confirm"); Log.W("解釈: " + q);
-            string fix = null; if (Unattended ? Only == null : !Asked(q, items.Count == 0 && Grants == null, out fix)) { if (fix != null) throw new Fixed("利用者の訂正: " + fix + "。これに合わせて解釈を直し、もう一度見せる"); throw new Refused(L.T("declined")); }
+            string fix = null; if (Unattended ? Only == null : ByChat != null && !bar && ByChat() ? !Chatted(q, out fix) : !Asked(q, items.Count == 0 && Grants == null, out fix)) { if (fix != null) throw new Fixed("利用者の訂正: " + fix + "。これに合わせて解釈を直し、もう一度見せる"); throw new Refused(L.T("declined")); }
             puts.Clear(); Deal = new Deal { Text = plan, Kinds = kinds }; Watch.LastUser = -1e9; Face.State("act"); Log.W("合意: " + (kinds.Count == 0 ? "取り消せない操作なし" : string.Join(",", kinds)));
         }
         // 相手の窓を前に出し、操作してよいか確かめる

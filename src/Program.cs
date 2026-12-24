@@ -20,6 +20,7 @@ namespace Kestrel
             string dir = AppDomain.CurrentDomain.BaseDirectory; Func<string, string> opt = n => { int i = Array.IndexOf(args, n); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; };
             if (Console.IsOutputRedirected) Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true });
             if (opt("--pipe") != null) Mcp.PipeName = opt("--pipe");
+            if (args.Contains("--answer")) return Mcp.Answer();
             if (args.Contains("--mcp")) return Mcp.Relay(System.Reflection.Assembly.GetExecutingAssembly().Location, (opt("--pipe") != null ? "--pipe " + opt("--pipe") + " " : "") + (opt("--lang") != null ? "--lang " + opt("--lang") + " " : "") + (args.Contains("--test") ? "--test" : ""));
             bool tray0 = args.Contains("--tray"), test = args.Contains("--test"); string run = opt("--run"); bool bench = args.Contains("--bench"); Log.Echo = run != null || bench || args.Contains("--movers"); if (test || (run != null && !args.Contains("--ask"))) Ops.Only = opt("--only") ?? "試験場";
             bool mine; var one = new Mutex(true, "Kestrel.single" + opt("--pipe"), out mine); if (!mine && run == null && !bench) return 0;
