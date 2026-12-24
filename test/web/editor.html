@@ -1,0 +1,4 @@
+<!doctype html><meta charset="utf-8"><title>試験場 編集</title><style>#e{height:420px;border:1px solid #999}.cm-editor{height:100%}</style><h1>編集</h1><div id="e"></div><button id="b">照合</button><p id="o">まだ</p>
+<script type="module">import {basicSetup,EditorView} from "https://esm.sh/codemirror@6.0.1";const old=Array.from({length:130},(_,i)=>`line ${i} `+'abcdef '.repeat(12)).join('\n');
+const v=new EditorView({doc:old,extensions:[basicSetup,EditorView.lineWrapping,EditorView.contentAttributes.of({"aria-label":"本文の編集欄"})],parent:document.getElementById('e')});
+b.onclick=async()=>{const t=v.state.doc.toString(),h=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,8);document.title='試験場 '+t.length+' '+h}</script>
