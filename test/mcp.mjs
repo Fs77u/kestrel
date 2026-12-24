@@ -1,6 +1,6 @@
 // MCP の試験。使い方: node test/mcp.mjs <試験名>  試験用の本体(--test)は、題名が「試験場」の窓だけを自動で許可する
 import {spawn,execSync} from 'node:child_process';import fs from 'node:fs';fs.mkdirSync('work',{recursive:true});
-const p=spawn('./kestrel.exe',['--mcp','--test','--pipe','kestrel.test'],{stdio:['pipe','pipe','inherit']});let b='',id=0;const w=new Map();
+const p=spawn(process.env.EXE||'./kestrel.exe',['--mcp','--test','--pipe','kestrel.test'],{stdio:['pipe','pipe','inherit']});let b='',id=0;const w=new Map();
 p.stdout.setEncoding('utf8');p.stdout.on('data',d=>{b+=d;let i;while((i=b.indexOf('\n'))>=0){const m=JSON.parse(b.slice(0,i));b=b.slice(i+1);if(w.has(m.id)){w.get(m.id)(m);w.delete(m.id)}}});
 const rpc=(method,params)=>new Promise(r=>{w.set(++id,r);p.stdin.write(JSON.stringify({jsonrpc:'2.0',id,method,params})+'\n')});
 export const call=async(name,a={},quiet)=>{const t=Date.now(),r=await rpc('tools/call',{name,arguments:a});const c=r.result?.content||[{type:'text',text:JSON.stringify(r)}];const im=c.filter(x=>x.type==='image');im.forEach((x,i)=>fs.writeFileSync(`work/t${i}.jpg`,Buffer.from(x.data,'base64')));const text=c.filter(x=>x.type==='text').map(x=>x.text).join('\n');console.log(`▶ ${name} ${Date.now()-t}ms ${r.result?.isError?'[エラー] ':''}画像${im.length} ${quiet?text.slice(0,quiet):text}`);return {text,err:r.result?.isError,im}};
@@ -22,6 +22,12 @@ const T={
  // 休止の試験: 眠っている間に変わった所を、起きたときに見落とさないか
  // 回らない見出しを指しても、中の欄を最後まで回せるか
  async roll(){await call('look',{},200);await call('act',{steps:[['scroll','利用の手引き','down','end']]},200);await call('act',{steps:[['scroll','利用の手引き','down','end']]},200)},
+ // 記憶の試験: 同じ用件を同じ画面で続けて頼む。画面が少しでも違えば、記憶を使わず見直すか。 node test/mcp.mjs memo form,form,form2,form3,form4
+ async memo(){const Q={form:'代表者は鈴木、4名、午後で、プロジェクターも使うにして会議室を予約して',modal:'続きを読むを開いて',table:'在庫がいちばん少ない品物を補充して',scroll:'手引きの最後に書いてある確認番号を入力して照合して',slider:'音量を70にして保存して',wizard:'届け先は職場、時間帯は夜、包装なしで最後まで進めて',drag:'見積もりのカードを完了の箱へ移して',fix:'電話番号 090-1234-5678 を登録して'};
+  const ps=a=>execSync('powershell -NoProfile -ExecutionPolicy Bypass -File test/chrome.ps1 '+a).toString().trim(),dir=process.cwd().replace(/\\/g,'/');
+  const src=fs.readFileSync('test/web/suite.html','utf8');   // 末尾の数字: 2=文字が1か所だけ違う 3=色だけ違う 4=見えている部品は同じで、並び順だけ違う
+  for(const k of process.argv.slice(3).join(',').split(',')){const n=k.replace(/\d/,''),v=k.slice(n.length);fs.writeFileSync('work/memo.html',v=='2'?src.replace('会議室の予約</h1>','会議室の予約(仮)</h1>'):v=='3'?src.replace('body{','body{background:#ffe9e9;'):v=='4'?src.replace('<option>2名<option>4名','<option>4名<option>2名'):src);const w=ps(`-Profile "${process.env.LOCALAPPDATA}\\Temp\\kestrel-test" -Page "file:///${dir}/work/memo.html?t=${n}"`);if(!/^\d+$/.test(w)){console.log('× 窓なし');continue}
+   const t=Date.now();await call('task',{goal:Q[n]},1);const s=((Date.now()-t)/1000).toFixed(2),d=new TextDecoder('shift_jis').decode(execSync('powershell -NoProfile -ExecutionPolicy Bypass -File test/chrome.ps1 -Close '+w)).trim(),l=fs.readFileSync('logs/kestrel.log','utf8').split('\n').filter(x=>/完了 [\d.]+秒|記憶と違う/.test(x)).slice(-2).map(x=>x.trim().slice(0,60));console.log(`◆ ${/済み/.test(d)?'○':'×'} ${k} ${s}秒 | ${d} | ${l.join(' / ')}`)}},
  // 動く的を20回押し、当たった数とずれを題名で報告させる
  async aim(){for(let i=0;i<20;i++){if(i%5==0)await call('look',{full:true},i?1:500);await call('act',{steps:[['click','動く物'+(i%3+1)]],view:'none'},90)}await call('look',{},120)},
  async nap(){await call('look',{},300);await new Promise(r=>setTimeout(r,20000));await call('look',{},900);await call('look',{},300)},

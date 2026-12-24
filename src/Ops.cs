@@ -31,7 +31,7 @@ namespace Kestrel
         public IntPtr Target; public string Who = "Claude";
         public Movers Moves; public int Parts { get { return items.Count; } } public List<Shot> Extra = new List<Shot>();
         byte[] seen; double seenAt, actAt, viewAt; int diffs; IntPtr viewWin; List<Item> items = new List<Item>(); Dictionary<int, Item> told = new Dictionary<int, Item>();
-        public string LastName, LastOp = ""; public Deal Deal;
+        public string LastName, LastOp = "", LastKind = ""; public Deal Deal;
         public List<object[]> Trace = new List<object[]>(); public bool Traceable = true; public string Named = ""; public int Typed; public int Done() { return Trace.Count; }
 
         public Ops(Eye e, Reader r, Watcher w, IFace f) { Eye = e; Reader = r; Watch = w; Face = f; Moves = new Movers(e); }
@@ -151,7 +151,9 @@ namespace Kestrel
             }
             return null;
         }
-        public double Acted { get { return actAt; } }
+        // 選んだだけ・書いただけでは、決定のボタンを押し忘れているかもしれない。押して画面が変わったときだけ、文字の印が無くても済んだとみなす
+        public bool Pressed { get { return LastOp == "key" || LastOp == "click" && !Regex.IsMatch(LastKind, "^(check|radio|edit|combo|spin|slider)$"); } }
+        public Sight Seen; public double Acted { get { return actAt; } }
         public void Forget() { diffs = 99; seen = null; items = new List<Item>(); told.Clear(); viewAt = 0; }
 
         // 相手の窓が別の画面にあれば、見る画面をそちらへ移す
@@ -204,6 +206,9 @@ namespace Kestrel
                 if (gone.Count > 0) sb.Append("\n消えた部品: ").Append(string.Join(", ", gone.Take(40).Select(i => i.Id + " " + i.Name))); if (every) sb.Append("\nいまの部品すべて:\n").Append(Reader.Describe(items)); else sb.Append("\nほかの部品は前の番号のまま");
             }
             told = now; loose = false; v.Text = sb.ToString();
+            var fr = Rectangle.Intersect(Native.Frame(fg), Whole); int wide = Eye.W; var foc = items.FirstOrDefault(i => i.Focus); var cp = System.Windows.Forms.Cursor.Position; cp.Offset(-Eye.Org.X, -Eye.Org.Y); var und = items.Where(i => i.Box.Contains(cp) && i.Box.Width * i.Box.Height < 40000).OrderBy(i => i.Box.Width * i.Box.Height).FirstOrDefault();
+            Seen = fr.Width < 80 || fr.Height < 40 || fr.X < 0 || fr.Y < 0 ? null : new Sight { Win = fr, Moving = Eye.Flowing(), Lines = old, Ids = items.Select(i => i.Id).ToArray(), Under = und == null ? Rectangle.Empty : und.Box, Focus = foc == null || foc.Kind != "edit" ? Rectangle.Empty : foc.Box, Look = Task.Run(() => Sight.Tiles(px, wide, fr)),
+                Parts = Native.ProcName(fg) + "|" + Native.Title(fg) + "|" + string.Join("\n", items.Select(i => i.Kind + "\t" + i.Name + "\t" + i.Value + "\t" + i.State + "\t" + i.Near + "\t" + i.Off + i.Focus + i.Secret + i.Box)) };
             Log.W(string.Format("見る {0:0}ms 部品{1}({2:0}ms) {3}", Eye.Now - t, items.Count, Reader.ItemsMs, full ? "全体" : any ? "変化のみ " + Box(area) : "変化なし")); return v;
         }
         static bool Differs(Item a, Item b) { return a.Name != b.Name || a.Value != b.Value || a.State != b.State || a.Off != b.Off || a.Focus != b.Focus || Math.Abs(a.Center.X - b.Center.X) + Math.Abs(a.Center.Y - b.Center.Y) > 6; }
@@ -307,7 +312,7 @@ namespace Kestrel
                         Front1(); // 窓の題名を押そうとしたときは、その窓を前に出す
                         if (A(1) is string && S(2) == "" && Reader.Match(Reader.Look(400, false), S(1)) == null && Reader.Wins().Any(x => !Hand.IsOwn(x) && Native.Title(x) == S(1))) return Do1("focus", new object[] { "focus", S(1) });
                         var words = (S(2) + " " + S(3)).ToLowerInvariant().Split(new[] { ' ', ',' }, StringSplitOptions.RemoveEmptyEntries); string how = words.FirstOrDefault(w => w == "right" || w == "middle" || w == "double" || w == "triple" || w == "hover") ?? ""; string mods = string.Join("+", words.Where(w => w != how && w != "left"));
-                        var h = Find(A(1), 3500); LastName = h.Name; GateAt(h.P); if (how != "hover" && how != "right") Pressing(h, A(1)); bool pushes = how != "hover" && how != "right" && (h.Kind == "button" || h.Kind == "link" || h.El == null); if (pushes) Base(); loose = true;
+                        var h = Find(A(1), 3500); LastName = h.Name; LastKind = h.Kind ?? ""; GateAt(h.P); if (how != "hover" && how != "right") Pressing(h, A(1)); bool pushes = how != "hover" && how != "right" && (h.Kind == "button" || h.Kind == "link" || h.El == null); if (pushes) Base(); loose = true;
                         if (h.El != null && (h.Kind == "button" || h.Kind == "link" || h.Kind == "check") && Native.Class(Hand.External()).StartsWith("Chrome_WidgetWin")) { string by = Reader.Covered(h.El, h.P); for (int k = 0; k < 7 && by != null && !Halt(); k++) { Thread.Sleep(110); by = Reader.Covered(h.El, h.P); } 
                             // 名前の無い物が当たったときは、背景を大まかに返しただけのことがある。実際に重ねてみて指の形になれば、押せる
                             if (by == "手前の画面") { Hand.Glide(h.P, Halt); for (int k = 0; k < 6 && by != null && !Halt(); k++) { Thread.Sleep(20); if (Native.HandCursor()) { by = null; Log.W("  重なり: カーソルが指の形なので押せる"); } } }

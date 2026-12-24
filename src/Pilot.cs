@@ -54,7 +54,7 @@ namespace Kestrel
         string Missing(string goal)
         {
             string did = new JavaScriptSerializer().Serialize(O.Trace);
-            foreach (var w in new[] { "登録", "保存", "送信", "削除", "検索", "追加" }) if (goal.Contains(w) && !did.Contains(w) && !O.Named.Contains(w) && !(w == "保存" && did.Contains("ctrl+s")) && !(w != "保存" && did.Contains("enter"))) return w;
+            foreach (var w in new[] { "登録", "保存", "送信", "削除", "検索", "追加", "予約", "注文", "購入", "申し込", "投稿" }) if (goal.Contains(w) && !did.Contains(w) && !O.Named.Contains(w) && !(w == "保存" && did.Contains("ctrl+s")) && !(w != "保存" && did.Contains("enter"))) return w;
             if (System.Text.RegularExpressions.Regex.IsMatch(goal, "に.{0,12}(入れて|入力|書いて|記入)") && O.Typed == 0) return "入力"; return null;
         }
         void End(string s) { Result = s; face.Say(s); }
@@ -90,7 +90,7 @@ namespace Kestrel
             th.SetApartmentState(ApartmentState.MTA); th.Start();
         }
         public void Stop() { if (!Running) return; stop = true; dropping = true; if (brain != null) brain.Interrupt(); Log.W("停止要求"); }
-        public void Quit() { if (brain != null) brain.Dispose(); if (spare != null) spare.Dispose(); }
+        public void Quit() { if (brain != null) brain.Dispose(); if (spare != null) spare.Dispose(); if (next != null) next.Dispose(); }
         public void Join() { while (Running) Thread.Sleep(10); }
         bool Halt() { return stop || steer != null; }
 
@@ -99,65 +99,92 @@ namespace Kestrel
             var v = O.Look(mode, film, mode == "full" ? 1100 : 450); brain.Send(head + "\n" + v.Text, v.Images.Select(i => i.Jpg).ToArray());
         }
 
+        // 同じ文面をもう一度頼まれたとき、前の会話を見せると「もう済んだのでは」と聞き返す。話を引きずらない新しい Claude に替える
+        void Renew() { finished.Clear(); aside = ""; Log.W("頭脳を替える: 同じ用件の頼み直し"); if (brain != null) { brain.Dispose(); brain = null; } repeats = true; lock (spareGate) { if (next != null && next.Alive && next.Model == Model && tongue == L.Code) brain = next; else if (next != null) next.Dispose(); next = null; } }
+        // 頼み直しが続くようなら、次の Claude を裏で用意しておく
+        Brain next; bool repeats; void Ahead() { if (repeats) Task.Run(() => { lock (spareGate) if (next == null) next = Start(Model); }); }
+        readonly Memo memo = new Memo(); bool local; string aside = ""; readonly HashSet<string> finished = new HashSet<string>();       // local: いまの答えは記憶から出している。aside: 記憶だけで済ませ、Claude がまだ知らない用件
+        void Cut() { dropping = true; if (!local) brain.Interrupt(); }
+
         void Drive(string goal)
         {
             double t0 = Eye.Now; OpsDone = 0; face.ClearMarks(); face.State("think"); Log.W("用件: " + goal);
+            if (finished.Contains(goal) && memo.Get(goal, Model) == null) Renew();
             if (brain == null || !brain.Alive || brain.Model != Model || tongue != L.Code || brain.Turns > 60) { if (brain != null) { brain.Dispose(); brain = null; } Warm(); }
-            O.Forget(); O.Trace.Clear(); O.Named = ""; O.Typed = 0; O.Traceable = true; bool refused = false, look = false, bad = false; string head = "新しい用件: " + goal + "\n(用件に答えが書いてある分は、まだ見えない次の画面の選択肢も名前で最後まで先に書く。最後は look ではなく check か done。" + L.T("nudge") + ")"; int stuck = 0; bool doubted = false, scolded = false, replan = O.Deal == null, asked = false; var tried = new List<string>(); 
+            O.Forget(); O.Trace.Clear(); O.Named = ""; O.Typed = 0; O.Traceable = true; bool refused = false, look = false, bad = false; string head = "新しい用件: " + goal + "\n(用件に答えが書いてある分は、まだ見えない次の画面の選択肢も名前で最後まで先に書く。最後は look ではなく check か done。" + L.T("nudge") + ")"; string opening = head; int stuck = 0;
+            // 前に同じ用件をうまく終えていれば、画面が同じ間だけその答えを使う
+            var past = O.Grants == null || O.Deal != null && O.Deal.Kinds.Count == 0 ? memo.Get(goal, Model) : null; var steps = Memo.Fit(goal) ? new List<Memo.Step>() : null; bool wasLocal = false; int played = 0; string used = Model; var done = new List<string>(); local = false;
+            bool doubted = false, scolded = false, replan = O.Deal == null, asked = false; var tried = new List<string>(); 
             for (int turn = 1; turn <= 60; turn++)
             {
                 if (Guard.PrivateFront()) { End(L.T("private")); return; }
                 var box = new BlockingCollection<string>(); string error = null; dropping = false;
-                brain.Line = l => { if (!dropping) try { box.Add(l); } catch { } }; brain.End = e => { error = e; box.CompleteAdding(); };
-                SendView(head, look, turn == 1 || bad || AlwaysFull ? "full" : "auto"); bad = false; int ok = 0; string fail = null, final = null; look = false; double userAt = Watch.LastUser; var told = new StringBuilder(); int opsAt = OpsDone; bool passed = false;
+                Action hook = () => { brain.Line = l => { if (!dropping) try { box.Add(l); } catch { } }; brain.End = e => { error = e; box.CompleteAdding(); }; };
+                string mode = turn == 1 || bad || AlwaysFull ? "full" : "auto"; string[] script = null;
+                if (past != null)
+                {
+                    O.Look(mode, false, mode == "full" ? 1100 : 450); string why = turn > past.Count ? "続きが無い" : O.Seen == null ? "控えられない" : past[turn - 1].Seen.Differs(O.Seen);
+                    if (why == null) { script = Memo.Play(past[turn - 1], O.Seen); Log.W("記憶を使う " + turn + "/" + past.Count); } else { Log.W("記憶と違う: " + why); past = null; }
+                }
+                local = script != null;
+                if (local) { played++; wasLocal = true; foreach (var x in script) box.Add(x); box.CompleteAdding(); }
+                else
+                {
+                    if (!wasLocal && turn == 1 && finished.Contains(goal)) { Renew(); Warm(); O.Forget(); }
+                    if (wasLocal) { head = opening + "\n解釈の共有は済んだので plan は書かない。次の操作は実行済みなので、繰り返さず続きから:\n" + string.Join("\n", done) + "\n" + head; mode = "full"; wasLocal = false; O.Forget(); }
+                    if (aside != "") { head = "(前の用件は手元で結果を確かめて終えた: " + aside + "。次は新しく頼まれた別の用件なので、文面が同じでも最初から行う)\n" + head; aside = ""; }
+                    hook(); SendView(head, look, mode);
+                }
+                double sent = Eye.Now; Memo.Step now = steps == null || O.Seen == null ? null : new Memo.Step { Seen = O.Seen }; if (now == null) steps = null; else steps.Add(now); bool sure = false; string proof = null; bad = false; int ok = 0; string fail = null, final = null; look = false; double userAt = Watch.LastUser; var told = new StringBuilder(); int opsAt = OpsDone; bool passed = false;
                 foreach (var line in box.GetConsumingEnumerable())
                 {
                     if (Halt() || fail != null) continue;
                     object[] op; try { op = new JavaScriptSerializer().Deserialize<object[]>(line); } catch { op = null; }
-                    if (op == null || op.Length == 0 || !(op[0] is string)) { Log.W("読めない行: " + line); if (line.StartsWith("[")) { fail = "JSONとして読めない行: " + line; dropping = true; brain.Interrupt(); } continue; }
+                    if (op == null || op.Length == 0 || !(op[0] is string)) { Log.W("読めない行: " + line); if (line.StartsWith("[")) { fail = "JSONとして読めない行: " + line; Cut(); } continue; }
                     O.Yield(double.MaxValue);
                     if (Halt()) continue;
-                    if (Watch.LastUser > userAt) { Log.W("  本人の操作を検知"); fail = "利用者がいったん自分で操作した。聞き返さず、今の画面から用件の残りを続ける"; dropping = true; brain.Interrupt(); continue; }
-                    double a = Eye.Now; string name = (string)op[0]; face.State("act");
+                    if (Watch.LastUser > userAt) { Log.W("  本人の操作を検知"); fail = "利用者がいったん自分で操作した。聞き返さず、今の画面から用件の残りを続ける"; Cut(); continue; }
+                    double a = Eye.Now; string name = (string)op[0]; face.State("act"); if (steps != null && !Memo.Keep(now, op)) steps = null;
                     try
                     {
                         if (name == "plan")
                         {
                             if (!replan) { ok++; continue; } object firm = op.Length > 2 ? op[2] : null; string all = string.Join("\n", (Ops.Arr(firm) ?? new object[0]).Select(Convert.ToString));
-                            var gone = Guard.Kinds(goal).Where(k => !Guard.Kinds(all).Contains(k)).ToList(); if (gone.Count > 0 && !asked) { asked = true; Log.W("解釈の差し戻し: " + string.Join(",", gone)); told.Append("用件に「" + string.Join("・", gone) + "」に当たる言葉があるのに、plan の3つ目に無い。行うなら足し、行わないならそのまま plan から書き直す"); ok++; dropping = true; brain.Interrupt(); break; }
+                            var gone = Guard.Kinds(goal).Where(k => !Guard.Kinds(all).Contains(k)).ToList(); if (gone.Count > 0 && !asked) { asked = true; Log.W("解釈の差し戻し: " + string.Join(",", gone)); told.Append("用件に「" + string.Join("・", gone) + "」に当たる言葉があるのに、plan の3つ目に無い。行うなら足し、行わないならそのまま plan から書き直す"); ok++; Cut(); break; }
                             O.Agree(op.Length > 1 ? Convert.ToString(op[1]) : "", firm); replan = false; ok++; userAt = Eye.Now + 800; continue;      // 返事をした手がマウスから離れるまでは、割り込みと数えない
                         }
-                        if (name == "look") { look = false; Log.W("続き: " + (op.Length > 1 ? op[1] : "")); told.Append("残り: ").Append(op.Length > 1 ? op[1] : ""); ok++; dropping = true; brain.Interrupt(); break; }
+                        if (name == "look") { look = false; Log.W("続き: " + (op.Length > 1 ? op[1] : "")); told.Append("残り: ").Append(op.Length > 1 ? op[1] : ""); ok++; Cut(); break; }
                         if (name == "check")
                         {   // うまくいった印が画面に出ていれば、Claude に見せ直さずに終える
-                            string bad1 = O.Complaint(), proof = null; bool saw = turn > 1 && OpsDone == opsAt;      // この応答で何も操作していなければ、Claude が届いた画面を見て判断している
-                            if (bad1 == null && !saw) { proof = O.Proof(4000); if (proof == null && O.Deal != null && O.Deal.Kinds.Count == 0 && O.LastOp != "drag" && Eye.AnyChange(O.Acted) && !O.Halt()) proof = "(文字の印は無いが、画面が変わりエラーも無い)"; } else if (saw && bad1 == null) proof = "(届いた画面で判断)";
-                            Log.W("手元の確認: " + (proof ?? (bad1 != null ? "エラー " + bad1 : "印なし"))); if (proof != null) { name = "done"; passed = true; }
-                            else { told.Append(bad1 != null ? "操作の後の画面に「" + bad1 + "」と出ている。原因を直して続ける" : "うまくいった印の文字は手元では見つからなかった。届いた画面で判断する"); ok++; dropping = true; brain.Interrupt(); break; }
+                            string bad1 = O.Complaint(); proof = null; bool saw = turn > 1 && OpsDone == opsAt;      // この応答で何も操作していなければ、Claude が届いた画面を見て判断している
+                            if (bad1 == null && !saw) { proof = O.Proof(4000); if (proof == null && O.Deal != null && O.Deal.Kinds.Count == 0 && O.Pressed && !local && Eye.AnyChange(O.Acted) && !O.Halt()) proof = "(文字の印は無いが、画面が変わりエラーも無い)"; } else if (saw && bad1 == null) proof = "(届いた画面で判断)";
+                            Log.W("手元の確認: " + (proof ?? (bad1 != null ? "エラー " + bad1 : "印なし"))); if (proof != null) { name = "done"; passed = true; sure = !proof.StartsWith("(文字の"); }
+                            else { steps = null; if (local) { memo.Drop(goal, used); past = null; } told.Append(bad1 != null ? "操作の後の画面に「" + bad1 + "」と出ている。原因を直して続ける" : "うまくいった印の文字は手元では見つからなかった。届いた画面で判断する"); ok++; Cut(); break; }
                         }
-                        if (name == "done" && !doubted && O.LastOp == "click" && O.Acted > 0) { double w = Eye.Now; while (!Eye.AnyChange(O.Acted) && Eye.Now - w < 350) Thread.Sleep(8); if (!Eye.AnyChange(O.Acted)) { doubted = true; Log.W("差し戻し: 変化なし"); told.Append("最後のクリックの後、画面は何も変わっていない。届いた画面を見て、本当に済んだかを確かめる"); ok++; dropping = true; brain.Interrupt(); break; } }
+                        if (name == "done" && !doubted && O.LastOp == "click" && O.Acted > 0) { double w = Eye.Now; while (!Eye.AnyChange(O.Acted) && Eye.Now - w < 350) Thread.Sleep(8); if (!Eye.AnyChange(O.Acted)) { doubted = true; Log.W("差し戻し: 変化なし"); told.Append("最後のクリックの後、画面は何も変わっていない。届いた画面を見て、本当に済んだかを確かめる"); ok++; Cut(); break; } }
                         // 押した結果として出た文字にエラーがあれば、完了とは認めない
-                        if (name == "done" && !scolded && !passed && O.Acted > 0) { string er = O.Complaint(); if (er != null) { scolded = doubted = true; Log.W("差し戻し: エラー表示 " + er); told.Append("done と書いたが、操作の後の画面に「").Append(er).Append("」と出ている。原因を直して続け、直せなければ ask"); ok++; dropping = true; brain.Interrupt(); break; } }
-                        if (name == "done" && !doubted) { string miss = Missing(goal); if (miss != null) { doubted = true; Log.W("差し戻し: " + miss + " / " + op[op.Length - 1]); told.Append("done と書いたが、用件の「").Append(miss).Append("」に当たる操作がまだ見当たらない。残っていれば続け、本当に済んでいれば done だけ書く"); ok++; dropping = true; brain.Interrupt(); break; } }
-                        if (name == "done" || name == "ask") { final = op.Length > 1 ? Convert.ToString(op[1]) : ""; Log.W(name + ": " + final); break; }
+                        if (name == "done" && !scolded && !passed && O.Acted > 0) { string er = O.Complaint(); if (er != null) { scolded = doubted = true; Log.W("差し戻し: エラー表示 " + er); told.Append("done と書いたが、操作の後の画面に「").Append(er).Append("」と出ている。原因を直して続け、直せなければ ask"); ok++; Cut(); break; } }
+                        if (name == "done" && !doubted) { string miss = Missing(goal); if (miss != null) { doubted = true; Log.W("差し戻し: " + miss + " / " + op[op.Length - 1]); told.Append("done と書いたが、用件の「").Append(miss).Append("」に当たる操作がまだ見当たらない。残っていれば続け、本当に済んでいれば done だけ書く"); ok++; Cut(); break; } }
+                        if (name == "done" || name == "ask") { if (name == "ask" || !sure && !(turn > 1 && OpsDone == opsAt)) steps = null; final = op.Length > 1 ? Convert.ToString(op[1]) : ""; Log.W(name + ": " + final); break; }
                         string note = O.Do(name, op); if (note != null) told.Append(note).Append('\n');
-                        ok++; if (name != "say" && name != "when") OpsDone++;
-                        Log.W(string.Format("  {0:0}ms +{1:0}ms {2}{3}", a - brain.SentAt, Eye.Now - a, line, O.LastName != null ? " 〈" + O.LastName + "〉" : ""));
-                        if (name == "zoom" || name == "watch") { look = true; dropping = true; brain.Interrupt(); break; }   // 見る前に答えさせない
+                        ok++; if (name != "say" && name != "when") OpsDone++; if (local) done.Add(line);
+                        Log.W(string.Format("  {0:0}ms +{1:0}ms {2}{3}", a - (local ? sent : brain.SentAt), Eye.Now - a, line, O.LastName != null ? " 〈" + O.LastName + "〉" : ""));
+                        if (name == "zoom" || name == "watch") { look = true; Cut(); break; }   // 見る前に答えさせない
                     }
-                    catch (Refused e) { fail = e.Message; refused = true; dropping = true; brain.Interrupt(); }
-                    catch (Fixed e) { fail = e.Message; Log.W("  " + fail); dropping = true; brain.Interrupt(); }
-                    catch (OpError e) { fail = line + " → " + e.Message; Log.W("  失敗 " + fail); dropping = true; brain.Interrupt(); }
+                    catch (Refused e) { fail = e.Message; refused = true; Cut(); }
+                    catch (Fixed e) { fail = e.Message; Log.W("  " + fail); Cut(); }
+                    catch (OpError e) { fail = line + " → " + e.Message; Log.W("  失敗 " + fail); Cut(); }
                 }
                 if (fail != null && brain.Model == "haiku" && spare == null && !refused && !fail.Contains("予告")) Task.Run(() => { lock (spareGate) if (spare == null) spare = Start("sonnet"); });   // 詰まりそうなら交代要員を起こしておく
                 foreach (var _ in box.GetConsumingEnumerable()) { }     // 打ち切り後の残りを読み捨てる
-                face.Stat(L.Sec(brain.FirstMs));
-                Log.W(string.Format("往復{0} 初動{1:0}ms 全体{2:0}ms 実行{3} {4}", turn, brain.FirstMs, brain.TotalMs, ok, brain.Usage));
+                if (fail != null || error != null || stop || steer != null || doubted || scolded || asked) steps = null; if (local && (fail != null || stop || steer != null)) { memo.Drop(goal, used); past = null; }
+                if (local) Log.W("記憶 実行" + ok); else face.Stat(L.Sec(brain.FirstMs));
+                if (!local) Log.W(string.Format("往復{0} 初動{1:0}ms 全体{2:0}ms 実行{3} {4}", turn, brain.FirstMs, brain.TotalMs, ok, brain.Usage));
                 if (stop) { End(L.T("stopped")); return; }
                 if (refused) { Log.W("不許可で終了: " + fail); End(L.T("undone", fail)); return; }
                 if (steer != null) { head = "利用者の追加指示(これを優先): " + steer; steer = null; replan |= O.Grants == null; asked = true; head += "\n目的や取り消せない操作が変わるなら、最初に plan を書き直す。変わらないなら plan は書かない"; Log.W(head); face.State("think"); continue; }
                 if (error != null && fail == null) { Log.W("エラー: " + error); End(error); return; }
-                if (final != null) { Success = !final.EndsWith("?") && !final.EndsWith("？"); End(final); Log.W(string.Format("完了 {0:0.00}秒 往復{1} 操作{2}", (Eye.Now - t0) / 1000, turn, OpsDone)); return; }
+                if (final != null) { Success = !final.EndsWith("?") && !final.EndsWith("？"); End(final); if (Success) { finished.Add(goal); if (played < turn) Ahead(); } if (Success && (played == turn || passed)) aside = (aside.Length > 600 ? "" : aside == "" ? "" : aside + " / ") + goal + " → " + final + (proof != null ? "(画面の表示: " + proof + ")" : ""); if (played == turn) face.Stat(L.Sec(Eye.Now - t0)); else if (Success && steps != null && O.Deal != null && O.Deal.Kinds.Count == 0) memo.Put(goal, used, steps); Log.W(string.Format("完了 {0:0.00}秒 往復{1} 操作{2}{3}", (Eye.Now - t0) / 1000, turn - played, OpsDone, played > 0 ? " 記憶" + played : "")); return; }
                 if (ok == 0 && fail == null) { End(L.T("empty")); return; }
                 if (fail != null && !fail.StartsWith("利用者")) { stuck++; tried.Add(fail); } else if (ok > 0) stuck = 0;
                 if (stuck == 2 && brain.Model == "haiku")
