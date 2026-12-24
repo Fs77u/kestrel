@@ -34,7 +34,9 @@ namespace Kestrel
             for (int i = 0; i < 6; i++)
             {
                 if (Native.GetForegroundWindow() == h) return true;
+                if (i == 0) { Native.SetForegroundWindow(h); Thread.Sleep(4); if (Native.GetForegroundWindow() == h) return true; }      // しばらく入力が無ければ、頼むだけで出せる。先にキーを送ると、その機会を逃す
                 Key(0xFC, true); Key(0xFC, false);       // 前面切替の許可を得るための無害なキー
+                if (i == 2 && Regex.IsMatch(Native.Class(Native.GetForegroundWindow()), "^(XamlExplorerHostIslandWindow|MultitaskingViewFrame|TaskListThumbnailWnd)$")) { Key(0x1B, true); Key(0x1B, false); Thread.Sleep(250); }      // 窓の切り替え画面が開いていると、どの窓も前に出せない
                 Native.SetForegroundWindow(h); Thread.Sleep(i == 0 ? 8 : 30);
             }
             return Native.GetForegroundWindow() == h;
@@ -197,7 +199,7 @@ namespace Kestrel
         public static void Focus(string title)
         {
             string n = title.ToLowerInvariant();
-            foreach (var h in Reader.Wins()) if (!IsOwn(h) && Native.Title(h).ToLowerInvariant().Contains(n)) { if (Activate(h)) return; throw new OpError("前面に出せない: " + title); }
+            foreach (var h in Reader.Wins()) if (!IsOwn(h) && Native.Title(h).ToLowerInvariant().Contains(n)) { if (Activate(h)) return; throw new OpError("前面に出せない: " + title + "。「" + Native.ProcName(Native.GetForegroundWindow()) + "」が前面を離さない。管理者権限のアプリなら、こちらからは動かせない。利用者に、ほかの窓を一度クリックしてもらう"); }
             throw new OpError("窓がない: " + title);
         }
     }
@@ -266,7 +268,7 @@ namespace Kestrel
             bool press = f != null && Regex.IsMatch(f.Kind, @"\.(Button|SplitButton|Hyperlink|MenuItem|CheckBox)$");
             if (press && (enter || space)) { string w = Click(f.Name) ?? (IsVague(f.Name) || f.Name == "" ? Dialog(f.Name, r.TextNear(f.Box.IsEmpty ? new Point(0, 0) : f.Center)) : null); if (w != null) return w; if (!dialog) return null; }
             if (dialog && !(space && !press)) { var m = Grave.Match(Native.Title(h) + " " + r.ReadText(Native.Frame(h))); if (m.Success) return "「" + m.Value + "」に関する確認画面で " + k + " を押します"; }
-            if (enter && f != null && f.Kind.EndsWith(".Edit") && !f.Box.IsEmpty)
+            if (enter && f != null && f.Kind.EndsWith(".Edit") && !f.Box.IsEmpty && !Reader.UrlBar(f.El))
             {   // 入力欄の Enter は、近くの確定ボタンを押すのと同じことがある
                 var near = r.Look(400, false).FirstOrDefault(i => i.Kind == "button" && !i.Off && Click(i.Name) != null && Math.Abs(i.Center.X - f.Center.X) < 700 && Math.Abs(i.Center.Y - f.Center.Y) < 260);
                 if (near != null) return "Enter を押します(近くの「" + near.Name + "」が実行される場合があります)";

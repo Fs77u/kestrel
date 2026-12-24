@@ -111,12 +111,18 @@ namespace Kestrel
         string Box(Rectangle r) { double k = 1 / Eye.Scale; return string.Format("[{0},{1},{2},{3}]", (int)(r.X * k), (int)(r.Y * k), (int)(r.Width * k), (int)(r.Height * k)); }
         // 「読み込み中」の画面は送っても無駄なので、消えるまで手元で待つ
         const string Busy = "読み込み中|読込中|お待ちください|処理中|Loading|Please wait";
-        static bool Waits(string s) { return Regex.IsMatch(Regex.Replace(s, @"\s+", ""), Busy.Replace(" ", ""), RegexOptions.IgnoreCase); }
-        bool Loading(Rectangle a) { a.Intersect(Front()); return a.Width > 20 && a.Height > 8 && Waits(Reader.Texts(Hand.External(), a)); }
+        bool Waits(string s) { return Grown(BusyRx, s); }
+        bool Loading(Rectangle a, bool any = false) { a.Intersect(Front()); return a.Width > 20 && a.Height > 8 && (any ? BusyRx.IsMatch(Regex.Replace(Reader.Texts(Hand.External(), a), @"\s+", "")) : Waits(Reader.Texts(Hand.External(), a))); }
+        // Claude に見せたときより増えているか。終わらない「Loading」が残るページで、関係のない操作まで待たないため
+        bool Grown(Regex r, string s)
+        {
+            Func<string, int> n = x => r.Matches(Regex.Replace(x, @"\s+", "")).Count; int now = n(s); return now > 0 && now > (old != null && old.Wait(300) ? n(string.Join(" ", old.Result)) : 0);
+        }
+        static readonly Regex BusyRx = new Regex(Busy.Replace(" ", ""), RegexOptions.IgnoreCase);
         public void Ready(double since)
         {
             if (since <= 0 || !Eye.AnyChange(since)) return; bool fewer = Reader.Look(300, false).Count < items.Count; double t0 = Eye.Now; long sq = -1;
-            while (Eye.Now - t0 < 8000 && !Halt())
+            while (Eye.Now - t0 < (fewer ? 8000 : 4000) && !Halt())      // 部品が減っていなければ、一部だけの読み込み
             {
                 if (sq == Eye.SeqAll) { Thread.Sleep(10); continue; } sq = Eye.SeqAll; var a = Eye.Area(since); if (!Loading(a) && !(fewer && Waits(Reader.ReadText(Rectangle.Intersect(a, Front()))))) break; Eye.Settle(60, 200, Halt);
             }
@@ -130,7 +136,7 @@ namespace Kestrel
             again: Eye.Settle(90, 450, Halt); if (!Eye.AnyChange(actAt)) return null; var a = Rectangle.Intersect(Eye.Area(actAt), Front()); if (a.Width < 20 || a.Height < 8) return null; a.Inflate(16, 6); a.Intersect(Whole);
             string raw = Reader.Texts(Hand.External(), a), ocr = Bad.IsMatch(raw) ? "" : Reader.ReadText(a); if (Only != null) Log.W("  操作後の文字 " + a + " 部品:" + raw + " 認識:" + ocr); string s = Regex.Replace(raw + " " + ocr, @"\s+", ""); var m = Bad.Match(s);
             // まだ途中の表示なら、終わるまで待ってから読む
-            if (!m.Success && Midway.IsMatch(s) && Eye.Now - began < 6000 && !Halt()) { double w = Eye.Now; while (!Eye.AnyChange(w) && Eye.Now - w < 2500 && !Halt()) Thread.Sleep(15); goto again; }
+            if (!m.Success && (Grown(Midway, raw) || Grown(Midway, ocr)) && Eye.Now - began < 6000 && !Halt()) { double w = Eye.Now; while (!Eye.AnyChange(w) && Eye.Now - w < 2500 && !Halt()) Thread.Sleep(15); goto again; }
              if (!m.Success) return null; int i = Math.Max(0, m.Index - 12); return s.Substring(i, Math.Min(40, s.Length - i));
         }
         // 直前の操作の後に新しく現れた、うまくいった印の文字。前からあった文字や、途中・失敗の表示が混じるときは印とみなさない
@@ -154,7 +160,7 @@ namespace Kestrel
                     var l = every.Where(x => x.Key.Trim() != "" && Fresh(x.Value) && !was.Contains(x.Key)).ToList();
                     if (!l.Any(x => Bad.IsMatch(x.Key) || Not.IsMatch(x.Key) || Midway.IsMatch(x.Key) || Waits(x.Key))) { var g = l.FirstOrDefault(x => x.Key.Length < 80 && Good.IsMatch(x.Key)); if (g.Key != null) return g.Key.Trim(); }
                 }
-                double q = Eye.Now - Math.Max(actAt, Eye.LastChange); if (Eye.Now - t0 > ms || (Eye.Now - t0 > 300 && Eye.Flowing()) || (q > (Deal != null && Deal.Kinds.Count == 0 ? 350 : 600) && Eye.Now - t0 > 250 && !Loading(Whole))) return null; Thread.Sleep(30);
+                double q = Eye.Now - Math.Max(actAt, Eye.LastChange); if (Eye.Now - t0 > ms || (Eye.Now - t0 > 300 && Eye.Flowing()) || (q > (Deal != null && Deal.Kinds.Count == 0 ? 350 : 600) && Eye.Now - t0 > 250 && !Loading(Whole, true))) return null; Thread.Sleep(30);
             }
             return null;
         }
@@ -172,11 +178,11 @@ namespace Kestrel
         bool Fixed;
         // 長い文章は、打つと文字が前後する欄がある。貼り付けて、届いたのを見てから利用者のクリップボードを戻す
         static bool Long(string s) { return s.Length > 30 && Native.Class(Hand.External()).StartsWith("Chrome_"); }
-        bool Paste(string s, System.Windows.Automation.AutomationElement el, bool whole)
+        bool Paste(string s, System.Windows.Automation.AutomationElement el, bool whole, string was = null)
         {
             string keep = null; bool other = false, put = false; Sta(() => { try { var d = System.Windows.Forms.Clipboard.GetDataObject(); if (System.Windows.Forms.Clipboard.ContainsText()) keep = System.Windows.Forms.Clipboard.GetText(); else other = d != null && d.GetFormats().Length > 0; } catch { other = true; } });
             if (other) return false; Sta(() => { try { System.Windows.Forms.Clipboard.SetText(s); put = true; } catch { } }); if (!put) return false;       // 画像などが入っていれば壊さない
-            Hand.Chord("ctrl+v"); double t = Eye.Now; if (el != null) Reader.Arrived(el, s, whole, 2500); while (Eye.Now - t < 400 && !Halt()) Thread.Sleep(10);
+            Hand.Chord("ctrl+v"); double t = Eye.Now; if (el != null) Reader.Arrived(el, s, whole, 2500, was); while (Eye.Now - t < 400 && !Halt()) Thread.Sleep(10);
             Sta(() => { try { if (keep != null) System.Windows.Forms.Clipboard.SetText(keep); else System.Windows.Forms.Clipboard.Clear(); } catch { } }); return true;
         }
         public View Look(string mode, bool film, int budget)
@@ -273,7 +279,7 @@ namespace Kestrel
                     if (b != null) return new Hit { P = new Point(b.Value.X + b.Value.Width / 2, b.Value.Y + b.Value.Height / 2), Name = s, Box = b.Value };
                 }
                 if (Halt()) throw new OpError("中断");
-                bool idle = Eye.Now - Math.Max(t0, Eye.LastChange) > 900 && !Loading(Whole);      // 画面が止まっていて見つからないなら早めに諦める。読み込み中なら待つ
+                bool idle = Eye.Now - Math.Max(t0, Eye.LastChange) > 900 && !Loading(Whole, true);      // 画面が止まっていて見つからないなら早めに諦める。読み込み中なら待つ
                 if (Eye.Now - t0 > ms || idle) throw new OpError("見つからない: " + s); Thread.Sleep(12);
             }
         }
@@ -296,7 +302,7 @@ namespace Kestrel
         // 取り消せない操作のある用件では、書き込んでいない欄も見張る。Claude が最後に見た値と比べ、途中でほかの操作を挟んでいれば今の値を基準にする
         void Base()
         {
-            if (Deal == null || Deal.Kinds.Count == 0) return; var l = told.Values.Where(i => i.El != null && !i.Secret && (i.Kind == "edit" || i.Kind == "combo") && !puts.Any(x => Automation.Compare(x.El, i.El))).Take(12).ToList(); if (l.Count == 0) return; bool live = loose;
+            if (Deal == null || Deal.Kinds.Count == 0) return; var l = told.Values.Where(i => i.El != null && !i.Secret && (i.Kind == "edit" || i.Kind == "combo") && !(i.Kind == "edit" && Reader.UrlBar(i.El)) && !puts.Any(x => Automation.Compare(x.El, i.El))).Take(12).ToList(); if (l.Count == 0) return; bool live = loose;
             var t = System.Threading.Tasks.Task.Run(() => l.Select(i => { try { return live ? Reader.ValueOf(i.El) : i.Value; } catch { return null; } }).ToList()); if (!t.Wait(300)) return;
             for (int k = 0; k < l.Count; k++) if (!string.IsNullOrEmpty(t.Result[k]) && t.Result[k].Length < 60) puts.Add(new Put { El = l[k].El, Name = l[k].Name, Want = t.Result[k], Seen = true });
         }
@@ -305,7 +311,7 @@ namespace Kestrel
         {
             if (puts.Count == 0) return; if (hovered) { Hand.Nudge(); Thread.Sleep(50); } var l = puts.ToList(); puts.Clear();
             var t = System.Threading.Tasks.Task.Run(() => l.Select(x => { try { return Reader.ValueOf(x.El); } catch { return null; } }).ToList()); if (!t.Wait(400)) return;
-            var bad = l.Select((x, i) => new { x, v = t.Result[i] }).Where(y => y.v != null && Core(y.v) != Core(y.x.Want) && !(y.x.Pick != null && y.x.Pick != "" && Core(y.v).Contains(y.x.Pick))).Select(y => "「" + y.x.Name + "」は " + y.x.Want + (y.x.Seen ? " だったのに、今は " : " と入れたのに、今は ") + y.v).ToList(); if (bad.Count == 0) return;
+            var bad = l.Select((x, i) => new { x, v = t.Result[i] }).Where(y => y.v != null && Core(y.v) != Core(y.x.Want) && !Reader.Part(y.v, y.x.Want) && !(y.x.Pick != null && y.x.Pick != "" && Core(y.v).Contains(y.x.Pick))).Select(y => "「" + y.x.Name + "」は " + y.x.Want + (y.x.Seen ? " だったのに、今は " : " と入れたのに、今は ") + y.v).ToList(); if (bad.Count == 0) return;
             Log.W("  値の変化: " + bad.Count + "件"); throw new OpError("押す直前に、入力した値が変わっていた。まだ押していない。" + string.Join("。", bad) + "。書式だけの違いなら続けてよい。中身が違うなら押さずに、利用者へ知らせて終える");
         }
         string Do1(string n, object[] a)
@@ -334,14 +340,14 @@ namespace Kestrel
                     }
                 case "fill":
                     {
-                        Front1(); var h = Find(A(1), 3500); LastName = h.Name; GateAt(h.P); if (h.El == null) { var at = Reader.At(h.P); if (at != null) { h.El = at.El; h.Secret = at.Secret; } } if (h.Secret) throw new OpError("秘密の欄には入力しない。利用者に任せる"); string s = S(2); Check(Guard.Text(s, s.Contains("\n")));
-                        if (h.El != null) { puts.RemoveAll(x => Automation.Compare(x.El, h.El)); puts.Add(new Put { El = h.El, Name = h.Name, Want = s }); }
+                        Front1(); var h = Find(A(1), 3500); LastName = h.Name; if (h.El != null) h.P = Reader.Reach(h.El, h.Box, h.P); GateAt(h.P); if (h.El == null) { var at = Reader.At(h.P); if (at != null) { h.El = at.El; h.Secret = at.Secret; } } if (h.Secret) throw new OpError("秘密の欄には入力しない。利用者に任せる"); string s = S(2); Check(Guard.Text(s, s.Contains("\n")));
+                        if (h.El != null) { puts.RemoveAll(x => Automation.Compare(x.El, h.El)); if (!Reader.UrlBar(h.El)) puts.Add(new Put { El = h.El, Name = h.Name, Want = s }); }
                         if (h.El != null && Reader.Slide(h.El, s)) return null;
                         if (h.El != null && Reader.Choose(h.El, s)) { var c = puts.LastOrDefault(); if (c != null) c.Pick = Core(s); return null; }      // 「4」で「4名」を選ぶこともあるので、選択欄は含まれていれば同じとみなす
-                        Hand.Glide(h.P, Halt); if (Halt()) return null; Hand.Click(h.P, ""); Thread.Sleep(20); if (h.El != null && !Reader.HasFocus(h.El, 120)) { Hand.Click(h.P, ""); Reader.HasFocus(h.El, 150); } Hand.LeaveOwn(); string was = Reader.ValueOf(h.El); Hand.Chord("ctrl+a"); if (!Long(s) || !Paste(s, h.El, true)) Hand.Type(s, Halt); string now = Reader.Arrived(h.El, s, true, 400); if (string.IsNullOrEmpty(now) || Halt()) return null;
+                        Hand.Glide(h.P, Halt); if (Halt()) return null; Hand.Click(h.P, ""); Thread.Sleep(20); if (h.El != null && !Reader.HasFocus(h.El, 120)) { Hand.Click(h.P, ""); Reader.HasFocus(h.El, 150); } Hand.LeaveOwn(); string was = Reader.ValueOf(h.El); Hand.Chord("ctrl+a"); if (!Long(s) || !Paste(s, h.El, true, was)) Hand.Type(s, Halt); string now = Reader.Arrived(h.El, s, true, 400, was); if (string.IsNullOrEmpty(now) || Halt()) return null;
                         if (Hand.External() != IntPtr.Zero && s.Length > 8 && now != was && !Halt() && Reader.HasFocus(h.El, 150))
                         {   // 装飾つきの入力欄は、速い打ち込みで文字が前後することがある。貼り付けで入れ直す
-                            Hand.Chord("ctrl+a"); Paste(s, h.El, true); now = Reader.Arrived(h.El, s, true, 900); if (string.IsNullOrEmpty(now) || Halt()) return "打ち込みが崩れたので貼り付けで入れ直した";
+                            Hand.Chord("ctrl+a"); Paste(s, h.El, true, was); now = Reader.Arrived(h.El, s, true, 900, was); if (string.IsNullOrEmpty(now) || Halt()) return "打ち込みが崩れたので貼り付けで入れ直した";
                         }
                         if (was != null && (now == was || now == "(空)")) throw new OpError("入力が欄に届かなかった。今の値: " + now); throw new OpError("欄の値が「" + now + "」になり、入力した文字と違う");
                     }

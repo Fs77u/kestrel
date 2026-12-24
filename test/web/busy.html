@@ -1,0 +1,5 @@
+<!doctype html><meta charset="utf-8"><title>試験場 読み込み</title><!-- 終わらない「Loading」が1か所に残るページ。関係のない操作まで待たせないか、本当の処理中は待つか -->
+<style>body{font:18px sans-serif;margin:24px}button{font:inherit;padding:8px 20px;margin:0 12px 12px 0}iframe{border:1px solid #ccc;width:420px;height:120px;display:block}iframe[hidden]{display:none}</style>
+<h1>読み込みの試験</h1><button onclick="o.textContent='次の頁 '+(++n)">次へ</button><button onclick="o.textContent='処理中';setTimeout(()=>{o.textContent='保存しました';document.title='試験場 保存済み'},1500)">保存</button><button onclick="f.hidden=false">図を出す</button><button onclick="setTimeout(()=>location.hash='later'+(++n),1200)">あとで移動</button><p id="o">最初の頁</p>
+<iframe id="f" hidden srcdoc="<style>i{display:inline-block;width:24px;height:24px;border:3px solid #999;border-top-color:#fff;border-radius:50%;animation:a 1s linear infinite}@keyframes a{to{transform:rotate(1turn)}}</style><p>Loading</p><i></i>"></iframe>
+<script>let n=0;const o=document.getElementById('o'),f=document.getElementById('f')</script>

@@ -200,10 +200,14 @@ namespace Kestrel
         }
         public static string ValueOf(AutomationElement e) { object v; try { return e != null && e.TryGetCurrentPattern(ValuePattern.Pattern, out v) ? ((ValuePattern)v).Current.Value ?? "" : null; } catch { return null; } }
         // 送った文字が欄に届くまで待つ。値を読めない欄は null、届けば ""、届かなければ今の値を返す
-        public static string Arrived(AutomationElement e, string s, bool whole, double ms)
+        // 長い文の欄は、見えている行の値しか返さないことがある。was(入れる前の値)と違い、入れた文の一部になっていれば届いたとみなす
+        public static bool Part(string v, string want) { v = Norm(v); want = Norm(want); return v.Length >= 100 && v.Length < want.Length && want.Contains(v); }
+        // ブラウザのアドレス欄は、ページの移動で勝手に変わる
+        public static bool UrlBar(AutomationElement e) { try { return e != null && (e.Current.ClassName == "OmniboxViewViews" || e.Current.AutomationId == "urlbar-input"); } catch { return false; } }
+        public static string Arrived(AutomationElement e, string s, bool whole, double ms, string was = null)
         {
             double t = Eye.Now; string want = Norm(s), v; if (want == "") return null;
-            while (true) { v = ValueOf(e); if (v == null) return null; string n = Norm(v); if (whole ? n == want : n.Contains(want)) return ""; if (Eye.Now - t > ms) return v == "" ? "(空)" : v; Thread.Sleep(8); }
+            while (true) { v = ValueOf(e); if (v == null) return null; string n = Norm(v); if (whole ? n == want || was != null && n != Norm(was) && Part(v, s) : n.Contains(want)) return ""; if (Eye.Now - t > ms) return v == "" ? "(空)" : v; Thread.Sleep(8); }
         }
         public static bool HasFocus(AutomationElement e, int ms)
         {
@@ -315,6 +319,12 @@ namespace Kestrel
                 return t.Wait(200) ? t.Result : null;
             }
             catch { return null; }
+        }
+        // 枠からはみ出す長い欄は、真ん中が枠の外になる。見えていて押せる所を探す
+        public Point Reach(AutomationElement e, Rectangle b, Point p)
+        {
+            var f = Native.Frame(Hand.External()); if (b.Height < 200 || f.IsEmpty) return p; b.Intersect(f); if (b.IsEmpty) return p;
+            foreach (var y in new[] { p.Y, b.Y + b.Height / 4, b.Y + b.Height / 8, b.Y + 16, b.Bottom - b.Height / 4, b.Bottom - 16 }) { var q = new Point(p.X, y); if (b.Contains(q) && Covered(e, q) == null) return q; } return p;
         }
         public Item At(Point p)
         {
