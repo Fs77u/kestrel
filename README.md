@@ -85,7 +85,9 @@ With this hook, Claude Code asks you to approve the plan as a question in the ch
 }
 ```
 
-Each time you answer any question in Claude Code, the hook hands it to Kestrel on the same PC. Kestrel uses it only if the question is its own plan, word for word, and drops the rest. Nothing is sent elsewhere.
+Each time you answer any question in Claude Code, the hook hands it to Kestrel on the same PC. Kestrel uses it only if the question is its own plan, word for word, and drops the rest. You can answer for up to a day. If Kestrel restarts while a question is waiting, your answer still works once, and only for the same plan. Nothing is sent elsewhere.
+
+This also works in the Code tab of the Claude desktop app. Your PC has to be on with Claude open. We checked it from the question in chat to the finished result with a calculation in Calculator.
 
 ### Quit or remove
 
@@ -173,7 +175,7 @@ With Claude Opus 5.6:
 <details>
 <summary>How these were compared</summary>
 
-Measured on December 24 and 25, 2026, on one PC. We make Kestrel, and we chose the tasks. Figures are medians of three runs; Terminator ran twice per task and was stopped after 150 seconds. We used Terminator’s default settings. In several failed runs it lost track of the app’s window partway through. This PC had always-on-top windows, including Kestrel’s own, which may have affected it, so results may differ on other PCs. Every tool got the same request and had to work through the app’s screen. Each run started a new conversation, except computer use: it ran in one ongoing conversation, so it could remember where things were, and its times leave out reading the request. We repeated one computer use run because another window covered the value it needed. Kestrel remembers what’s inside menus for 10 minutes, so repeat runs can be faster, and its built-in guide includes an example of drawing a shape.
+Measured on December 24 and 25, 2026, on one PC. We make Kestrel, and we chose the tasks. Figures are medians of three runs; Terminator ran twice per task and was stopped after 150 seconds. We used Terminator’s default settings. In several failed runs it lost track of the app’s window partway through. This PC had always-on-top windows, including Kestrel’s own, which may have affected it, so results may differ on other PCs. The app was already open before each request, so opening it isn’t included. Every tool got the same request and had to work through the app’s screen. Each run started a new conversation, except computer use: it ran in one ongoing conversation, so it could remember where things were, and its times leave out reading the request. We repeated one computer use run because another window covered the value it needed. Kestrel remembers what’s inside menus for 10 minutes, so repeat runs can be faster, and its built-in guide includes an example of drawing a shape.
 
 </details>
 

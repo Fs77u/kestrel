@@ -68,7 +68,8 @@ namespace Kestrel
             foreach (var q in Ops.Arr(g(inp, "questions")) ?? new object[0])
             {
                 string t = Convert.ToString(g(q, "question")); var a = g(g(res, "answers"), t) ?? g(g(inp, "answers"), t); var note = g(g(g(res, "annotations"), t), "notes"); var ls = (Ops.Arr(g(q, "options")) ?? new object[0]).Select(x => Convert.ToString(g(x, "label"))).ToArray();
-                List<Session> all; lock (live) all = live.ToList(); foreach (var s in all) if (s.Heard(t, ls, Convert.ToString(a), Convert.ToString(note))) any = true;
+                bool hit = false; List<Session> all; lock (live) all = live.ToList(); foreach (var s in all) if (s.Heard(t, ls, Convert.ToString(a), Convert.ToString(note))) hit = true;
+                if (hit) any = true; else Ops.Stray(t, ls, Convert.ToString(a), Convert.ToString(note));
             }
             return any;
         }
@@ -158,7 +159,8 @@ namespace Kestrel
                 switch (mt as string)
                 {
                     case "initialize":
-                        object ci; string who = ps.TryGetValue("clientInfo", out ci) && ci is Dictionary<string, object> && ((Dictionary<string, object>)ci).ContainsKey("name") ? Convert.ToString(((Dictionary<string, object>)ci)["name"]) : ""; o.Who = who.IndexOf("code", StringComparison.OrdinalIgnoreCase) >= 0 ? "Claude Code" : "Claude"; if (o.Who == "Claude Code") o.ByChat = Hooked; Log.W("相手: " + who);
+                        object ci; string who = ps.TryGetValue("clientInfo", out ci) && ci is Dictionary<string, object> && ((Dictionary<string, object>)ci).ContainsKey("name") ? Convert.ToString(((Dictionary<string, object>)ci)["name"]) : ""; o.Who = who.IndexOf("code", StringComparison.OrdinalIgnoreCase) >= 0 ? "Claude Code" : "Claude"; if (o.Who == "Claude Code" || who.StartsWith("local-agent-mode", StringComparison.OrdinalIgnoreCase)) o.ByChat = Hooked;      // デスクトップアプリの Code タブは、道具をアプリ経由の別名でつなぐことがある
+                        Log.W("相手: " + who);
                         if (ps.TryGetValue("capabilities", out v) && v is Dictionary<string, object> && ((Dictionary<string, object>)v).ContainsKey("elicitation")) o.Abroad = Ask;
                         reply(O("protocolVersion", ps.TryGetValue("protocolVersion", out v) ? v : "2025-06-18", "capabilities", O("tools", O()), "serverInfo", O("name", "kestrel", "title", "Kestrel", "version", "2.0.0"), "instructions", Intro)); break;
                     case "ping": reply(O()); break;

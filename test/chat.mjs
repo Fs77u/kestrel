@@ -1,4 +1,4 @@
-// チャットの質問からの返事の試験。バーもマウスも動かさない。使い方: node test/chat.mjs
+// チャットの質問からの返事の試験。バーもマウスも動かさない。使い方: node test/chat.mjs [接続元の名前。デスクトップアプリ経由は local-agent-mode-kestrel]
 import {spawn,spawnSync} from 'node:child_process';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'kestrel-'));fs.writeFileSync(path.join(dir,'settings.json'),'{"hooks":{"PostToolUse":[{"matcher":"AskUserQuestion","hooks":[{"command":"kestrel.exe","args":["--answer"]}]}]}}');
 const env={...process.env,CLAUDE_CONFIG_DIR:dir},pipe='kestrel.chat.'+process.pid,exe=path.resolve('kestrel.exe'),p=spawn(exe,['--mcp','--lang','en','--pipe',pipe],{stdio:['pipe','pipe','inherit'],env});let b='',id=0,bad=0;const w=new Map();
@@ -10,7 +10,12 @@ const ev=(q,a,o={})=>JSON.stringify({hook_event_name:'PostToolUse',tool_name:'As
 // claude.exe という名の親から呼ぶ。node をその名で写して使う
 const boss=path.join(dir,'claude.exe');fs.copyFileSync(process.execPath,boss);
 const hook=(s,parent=boss)=>spawnSync(parent,['-e',`require('child_process').spawnSync(${JSON.stringify(exe)},['--answer','--pipe','${pipe}'],{input:${JSON.stringify(s)}})`],{env,timeout:8000});
-await rpc('initialize',{protocolVersion:'2025-11-25',capabilities:{elicitation:{}},clientInfo:{name:'claude-code'}});send({method:'notifications/initialized'});
+await rpc('initialize',{protocolVersion:'2025-11-25',capabilities:{elicitation:{}},clientInfo:{name:process.argv[2]||'claude-code'}});send({method:'notifications/initialized'});
+// 質問の途中で本体が起動し直した場合。控えの無い返事は、つないで最初の agree が同じ計画のときだけ、1度だけ使う
+const lone=(x,a,o)=>ev("Here’s the plan: "+x+"\nCan’t be undone: nothing",a,o);
+hook(lone('Test R.','Go ahead'),process.execPath);hook(lone('Test R.','Go ahead',{labels:['Go ahead','Yes','Cancel']}));hook(lone('Test R.','Go ahead'));
+let r0=await ask('Test R.');T('起動し直した後の返事が使える',!r0.err&&!r0.q&&!(await act()).err,r0.t);await call('agree',{finished:'done'});
+r0=await ask('Test R.');T('取っておいた返事は1度しか使えない',!!r0.q&&(await act()).err,r0.t);
 let u='Test A. Nothing is operated.',r=await ask(u);T('チャットで出す質問が返り、まだ操作できない',!r.err&&r.q?.includes(u)&&(await act()).err,r.t);
 const q=r.q;r=await ask(u);T('返事の前に呼び直しても合意にならない',r.q===q&&(await act()).err,r.t);
 hook(ev(q,'Go ahead'),process.execPath);r=await ask(u);T('Claude Code 以外が運んだ返事は使わない',!!r.q);

@@ -30,19 +30,34 @@ namespace Kestrel
     public class Ops
     {
         public Func<bool> ByChat; public volatile Slip Slip;
+        // 質問は、外出先から遅れて答えられるように1日待つ。答えは、届いてから30分だけ使える
+        const double Away = 86400000, Usable = 1800000; bool asked;
+        static bool Live(Slip s) { return Eye.Now - s.At <= (s.Said ? Usable : Away); }
+        // 質問の途中で本体が起動し直すと控えが消える。そのとき届いた返事は1つだけ取っておき、つないで最初の agree が同じ計画なら1度だけ使う
+        static readonly object spare = new object(); static Slip stray;
+        public static void Stray(string q, string[] labels, string answer, string note)
+        {
+            if (!Flat(q).StartsWith(Flat(L.T("plan")))) return; var s = new Slip { Q = q, At = Eye.Now }; if (Fill(s, labels, answer, note)) lock (spare) { stray = s; Log.W("控えの無い質問への返事を取っておく"); }
+        }
         static string Flat(string s) { return Regex.Replace(s ?? "", @"\s+", ""); }
         // 質問の文がこちらの出した物と一字一句同じで、選択肢も2つきりのときだけ返事と認める
         public bool Heard(string q, string[] labels, string answer, string note)
         {
-            var s = Slip; string go = L.T("go"), no = L.T("cancel"); if (s == null || s.Said || Eye.Now - s.At > 1800000 ) return false; if (Flat(q) != Flat(s.Q)) { s.Miss = "質問の文が違ったため、返事を使わなかった。"; return false; }
+            var s = Slip; if (s == null || s.Said || !Live(s)) return false; if (Flat(q) != Flat(s.Q)) { s.Miss = "質問の文が違ったため、返事を使わなかった。"; return false; }
+            return Fill(s, labels, answer, note);
+        }
+        static bool Fill(Slip s, string[] labels, string answer, string note)
+        {
+            string go = L.T("go"), no = L.T("cancel");
             if (labels.Length != 2 || !labels.Contains(go) || !labels.Contains(no) || string.IsNullOrWhiteSpace(answer)) { s.Miss = "選択肢が違ったため、返事を使わなかった。"; Log.W("チャットの返事を使わない: 選択肢か返事の形が違う"); return false; }
-            note = (note ?? "").Trim(); if (answer == go && note == "") s.Yes = true; else if (answer != no) s.Fix = answer == go ? note : answer.Trim(); s.Said = true; Log.W("チャットの返事: " + (s.Yes ? "進める" : s.Fix != null ? "訂正" : "やめる")); return true;
+            note = (note ?? "").Trim(); if (answer == go && note == "") s.Yes = true; else if (answer != no) s.Fix = answer == go ? note : answer.Trim(); s.At = Eye.Now; s.Said = true; Log.W("チャットの返事: " + (s.Yes ? "進める" : s.Fix != null ? "訂正" : "やめる")); return true;
         }
         bool Chatted(string q, out string fix)
         {
-            fix = null; var s = Slip; if (s != null && s.Q == q && s.Said && Eye.Now - s.At <= 1800000) { Slip = null; fix = s.Fix; return s.Yes; }
-            bool again = s != null && s.Q == q && !s.Said && Eye.Now - s.At <= 1800000; if (!again) Slip = s = new Slip { Q = q, At = Eye.Now };
-            throw new Later((again ? s.Miss ?? "返事がまだ届いていない。" : "") + "まだ合意していない。次の質問を AskUserQuestion で1つだけ、文も選択肢も変えずに出す。返事が来たら、同じ understanding と irreversible で agree をもう一度呼ぶ(返事はKestrelに直接届く)。AskUserQuestion が使えないときだけ、agree に bar:true を付けてPCのバーで尋ねる。\nheader: Kestrel\noptions: " + L.T("go") + " / " + L.T("cancel") + "\nquestion(下の全部の行):\n" + q);
+            fix = null; var s = Slip; if (!asked) lock (spare) if (stray != null && Flat(stray.Q) == Flat(q)) { s = Slip = stray; s.Q = q; stray = null; } asked = true;
+            if (s != null && s.Q == q && s.Said && Live(s)) { Slip = null; fix = s.Fix; return s.Yes; }
+            bool again = s != null && s.Q == q && !s.Said && Live(s); if (!again) Slip = s = new Slip { Q = q, At = Eye.Now };
+            throw new Later((again ? s.Miss ?? "返事がまだ届いていない。利用者がもう答えたのなら、聞き直さずに agree に bar:true を付ける。" : "") + "まだ合意していない。次の質問を AskUserQuestion で1つだけ、文も選択肢も変えずに出す。返事が来たら、同じ understanding と irreversible で agree をもう一度呼ぶ(返事はKestrelに直接届く)。AskUserQuestion が使えないときだけ、agree に bar:true を付けてPCのバーで尋ねる。\nheader: Kestrel\noptions: " + L.T("go") + " / " + L.T("cancel") + "\nquestion(下の全部の行):\n" + q);
         }
         public readonly Eye Eye; public readonly Reader Reader; public readonly Watcher Watch; public readonly IFace Face;
         public Func<bool> Halt = () => false; public bool Unattended;
@@ -106,6 +121,20 @@ namespace Kestrel
             string q = L.T("plan") + plan + "\n" + L.T("firm") + (items.Count == 0 ? L.T("none") : string.Join(" / ", items)); Deal = null; Face.State("confirm"); Log.W("解釈: " + q);
             string fix = null; if (Unattended ? Only == null : ByChat != null && !bar && ByChat() ? !Chatted(q, out fix) : !Asked(q, items.Count == 0 && Grants == null, out fix)) { if (fix != null) throw new Fixed("利用者の訂正: " + fix + "。これに合わせて解釈を直し、もう一度見せる"); throw new Refused(L.T("declined")); }
             puts.Clear(); Deal = new Deal { Text = plan, Kinds = kinds }; Watch.LastUser = -1e9; Face.State("act"); Log.W("合意: " + (kinds.Count == 0 ? "取り消せない操作なし" : string.Join(",", kinds)));
+        }
+        // 開いたばかりの窓は、題名が出ても中身がまだ無いことがあり、そこへ打った文字は消える。打つ前に、文字を受け取る部品ができて画面が落ち着くまで待つ
+        IntPtr born; double bornAt;
+        bool Awake()
+        {
+            var h = born; born = IntPtr.Zero; if (h == IntPtr.Zero || Eye.Now - bornAt > 15000) return false; double t = Eye.Now; bool ready = false;
+            while (Eye.Now - t < 8000 && !Halt())
+            {
+                var f = Reader.Focused(); bool still = Eye.Now - Math.Max(t, Eye.LastChange) > 100;
+                ready = f != null && !Regex.IsMatch(f.Kind, @"\.(Window|Pane)$") && f.Box.Width > 0 && Front().IntersectsWith(f.Box); if (ready && still) break;
+                if (!ready && Eye.Now - Math.Max(t, Eye.LastChange) > (Eye.Flat(Front()) > 0.8 ? 5000 : 1200) && !Eye.Spinning(Front())) break;      // ゲームのように、受け取る部品を知らせないアプリ。ほとんど空の窓は、起動の途中とみて長く待つ
+                Thread.Sleep(15);
+            }
+            Log.W(string.Format("  開いた窓の準備待ち {0:0}ms{1}", Eye.Now - t, ready ? "" : " 受け取る部品は分からない")); return true;
         }
         // 相手の窓を前に出し、操作してよいか確かめる
         void Front1()
@@ -496,7 +525,7 @@ namespace Kestrel
         {
             LastName = null; if (n == "clip" || !Quiet.Contains(n)) NeedDeal(); if (n == "drag" && a.Length == 5 && a.Skip(1).All(Num)) a = new object[] { n, new[] { a[1], a[2] }, new[] { a[3], a[4] } }; else if (n == "drag" && a.Length == 4 && a[1] is string && Arr(a[2]) != null && Arr(a[3]) != null) { var q = new[] { Arr(a[2]), Arr(a[3]) }; if (q.All(x => x.Length == 2 && x.All(Num))) a = q.All(x => x.All(y => Convert.ToDouble(y) <= 100)) ? new object[] { n, new[] { a[1], q[0][0], q[0][1] }, new[] { a[1], q[1][0], q[1][1] } } : new object[] { n, a[2], a[3] }; }
             else if ((n == "click" || n == "move") && a.Length == 4 && a[1] is string && Num(a[2]) && Num(a[3])) a = new object[] { n, new[] { a[1], a[2], a[3] } }; else if ((n == "click" || n == "move" || (n == "fill" || n == "scroll") && a.Length > 3) && a.Length > 2 && Num(a[1]) && Num(a[2])) a = new object[] { n, new[] { a[1], a[2] } }.Concat(a.Skip(3)).ToArray();     // 座標のかっこを忘れた物
-            if (Only != null && (n == "open" && !Reader.Wins().Any(h => !Off(h) && Plain.IsMatch(Native.Title(h)) && Native.Title(h) == Hand.Real(Convert.ToString(a.Length > 1 ? a[1] : ""))) || (n == "focus" && !Reader.Wins().Any(h => !Off(h) && Native.Title(h).Contains(Convert.ToString(a.Length > 1 ? a[1] : "")))) || ((n == "key" || n == "hold") && a.Length > 1 && System.Text.RegularExpressions.Regex.IsMatch(Convert.ToString(a[1]), "win|alt.*tab", System.Text.RegularExpressions.RegexOptions.IgnoreCase)))) throw new Refused("試験中は試験場の外へ出ない"); via = null; if (!Quiet.Contains(n)) { prevAt = actAt; prevOp = LastOp; actAt = Eye.Now; LastOp = n; Landed = false; flat0 = Eye.Flat(Front()); } string r = Do1(n, a); if (via != null && LastName != null) r = (r == null ? "" : r + "\n") + "「" + LastName + "」は「" + via + "」を開いて押した"; Named += " " + LastName; if (n == "type" || n == "fill" || n == "clip") Typed++; Note(n, a); return r;
+            if (Only != null && (n == "open" && !Only.Split('|').Contains(Hand.Real(Convert.ToString(a.Length > 1 ? a[1] : ""))) && !Reader.Wins().Any(h => !Off(h) && Plain.IsMatch(Native.Title(h)) && Native.Title(h) == Hand.Real(Convert.ToString(a.Length > 1 ? a[1] : ""))) || (n == "focus" && !Reader.Wins().Any(h => !Off(h) && Native.Title(h).Contains(Convert.ToString(a.Length > 1 ? a[1] : "")))) || ((n == "key" || n == "hold") && a.Length > 1 && System.Text.RegularExpressions.Regex.IsMatch(Convert.ToString(a[1]), "win|alt.*tab", System.Text.RegularExpressions.RegexOptions.IgnoreCase)))) throw new Refused("試験中は試験場の外へ出ない"); via = null; if (!Quiet.Contains(n)) { prevAt = actAt; prevOp = LastOp; actAt = Eye.Now; LastOp = n; Landed = false; flat0 = Eye.Flat(Front()); } string r = Do1(n, a); if (via != null && LastName != null) r = (r == null ? "" : r + "\n") + "「" + LastName + "」は「" + via + "」を開いて押した"; Named += " " + LastName; if (n == "type" || n == "fill" || n == "clip") Typed++; Note(n, a); return r;
         }
         // あとで Claude なしでも再生できるよう、番号を名前に置き換えて控える
         void Note(string n, object[] a)
@@ -568,12 +597,13 @@ namespace Kestrel
                     }
                 case "type":
                     {
-                        Front1(); var f = Reader.Focused(); if (f != null && f.Secret) throw new OpError("秘密の欄には入力しない。利用者に任せる"); string s = S(1); bool nl = s.Contains("\n");
-                        Check(Guard.Text(s, nl) ?? (nl && (f == null || !f.Kind.EndsWith(".Document")) ? Guard.Pressing("enter", Reader) : null)); Front1(); if (!Long(s) || !Paste(s, f == null ? null : f.El, false)) Hand.Type(s, Halt); if (!nl && f != null && s.Length < 400) Landed = Reader.Arrived(f.El, s, false, 250) == ""; return null;
+                        Front1(); bool first = Awake(); var f = Reader.Focused(); if (f != null && f.Secret) throw new OpError("秘密の欄には入力しない。利用者に任せる"); string s = S(1); bool nl = s.Contains("\n");
+                        Check(Guard.Text(s, nl) ?? (nl && (f == null || !f.Kind.EndsWith(".Document")) ? Guard.Pressing("enter", Reader) : null)); Front1(); double sent = Eye.Now; if (!Long(s) || !Paste(s, f == null ? null : f.El, false)) Hand.Type(s, Halt); if (!nl && f != null && s.Length < 400) Landed = Reader.Arrived(f.El, s, false, 250) == "";
+                        if (first && !Landed && s.Trim() != "") { while (!Eye.AnyChange(sent) && Eye.Now - sent < 900 && !Halt()) Thread.Sleep(5); if (!Eye.AnyChange(sent) && !Halt()) throw new OpError("開いたばかりの窓に文字を打ったが、画面が変わらなかった。届いていないかもしれないので、画面を見てから打ち直す"); } return null;
                     }
                 case "key":
                     {
-                        string k = S(1); if (Guard.Never(k)) throw new OpError("音声入力や録音のキーは押さない");
+                        string k = S(1); if (Guard.Never(k)) throw new OpError("音声入力や録音のキーは押さない"); if (born != IntPtr.Zero) { Front1(); Awake(); }
                         // 押した直後は小窓が閉じる途中のことがあり、そこへ送った ctrl+s などは消える。変化が起きて収まるのを少しだけ待つ
                         if ((prevOp == "click" || prevOp == "drag") && Regex.IsMatch(k, "ctrl|alt", RegexOptions.IgnoreCase) && Eye.Now - prevAt < 1500) { while (!Eye.AnyChange(prevAt) && Eye.Now - actAt < 250 && !Halt()) Thread.Sleep(4);
                             // 小窓を閉じるボタンなら、そのボタンが消えるまで待つ
@@ -583,7 +613,7 @@ namespace Kestrel
                         Check(Guard.Key(k) ?? (Grants != null ? Guard.System(k) : null) ?? Guard.Pressing(k, Reader)); Front1(); if (k.ToLowerInvariant().EndsWith("enter")) Still(false); int rep = Math.Max(1, Math.Min(100, (int)D(2, 1))); actAt = Eye.Now;
                         for (int i = 0; i < rep && !Halt(); i++) { Hand.Chord(k); Thread.Sleep(15); } return null;
                     }
-                case "hold": { string k = S(1); if (Guard.Never(k)) throw new OpError("音声入力や録音のキーは押さない"); Front1(); Check(Guard.Key(k) ?? (Grants != null ? Guard.System(k) : null) ?? Guard.Pressing(k, Reader)); Front1(); Hand.Hold(k, Math.Min(100, Math.Max(0, D(2, 1))) * 1000, Halt); return null; }
+                case "hold": { string k = S(1); if (Guard.Never(k)) throw new OpError("音声入力や録音のキーは押さない"); Front1(); Awake(); Check(Guard.Key(k) ?? (Grants != null ? Guard.System(k) : null) ?? Guard.Pressing(k, Reader)); Front1(); Hand.Hold(k, Math.Min(100, Math.Max(0, D(2, 1))) * 1000, Halt); return null; }
                 case "move": { Front1(); var h = Find(A(1), 2000); GateAt(h.P); Hand.Glide(h.P, Halt); return null; }
                 case "down": { Front1(); var c = Hand.Cursor(); GateAt(c); var at = Reader.At(c); if (at != null) Check(Guard.Click(at.Name)); Hand.Button(true); return null; }
                 case "up": Hand.Button(false); return null;
@@ -607,11 +637,12 @@ namespace Kestrel
                 case "drag": { Front1(); var p = Find(A(1), 2000); var q = Find(A(2), 2000); GateAt(p.P); GateAt(q.P); var to = Reader.At(q.P); if (to != null && Regex.IsMatch(to.Name ?? "", "ごみ箱|Recycle|Trash")) Check("「" + to.Name + "」へ移します(削除)"); moved = S(1); from1 = p.P; to1 = q.P; Hand.Drag(p.P, q.P, Halt); return null; }
                 case "open":
                     {
+                        born = IntPtr.Zero;
                         if (Grants != null) { string w = S(1), key, name; if (!Hand.Resolve(w, out key, out name)) throw new OpError("アプリが見つからない: " + w); if (Regex.IsMatch(name, "^(コマンド|Windows PowerShell|ターミナル|Git Bash|Git CMD|レジストリ)")) Check("コマンド画面「" + name + "」を開きます");
                             bool url = name.StartsWith("http", StringComparison.OrdinalIgnoreCase); if (!url) { string nk = "name:" + (Directory.Exists(name) ? "エクスプローラー" : name.ToLowerInvariant()); Grants.Add(nk); } }
                         string plain = Hand.Real(S(1)); var there = Plain.IsMatch(plain) && !Hand.Page.IsMatch(S(1).Trim()) ? Reader.Wins().FirstOrDefault(w => !Hand.IsOwn(w) && Native.Title(w) == plain) : IntPtr.Zero; if (there != IntPtr.Zero && Hand.Activate(there)) { Gate(there); if (Grants != null) Target = there; return "もう開いていたので前に出した: " + plain; }
                         var was = Native.GetForegroundWindow(); string got = Hand.Open(S(1)); var h = Hand.External();
-                        if (Grants != null && h == was && AppKey(h) == "claude") throw new OpError("開いたが前に出てこない: " + got + "。focus で題名を指定する"); if (Grants != null && h != was && AppKey(h) != "claude" && Grants.Contains("name:" + (Directory.Exists(got) ? "エクスプローラー" : got.ToLowerInvariant()))) Grants.Add(AppKey(h)); Gate(h); if (Grants != null) Target = h; return "開いた: " + got;
+                        if (Grants != null && h == was && AppKey(h) == "claude") throw new OpError("開いたが前に出てこない: " + got + "。focus で題名を指定する"); if (Grants != null && h != was && AppKey(h) != "claude" && Grants.Contains("name:" + (Directory.Exists(got) ? "エクスプローラー" : got.ToLowerInvariant()))) Grants.Add(AppKey(h)); Gate(h); if (Grants != null) Target = h; if (h != was) { born = h; bornAt = Eye.Now; } return "開いた: " + got;
                     }
                 case "focus": { Hand.Focus(S(1)); var h = Hand.External(); Gate(h); if (Grants != null) Target = h; return null; }
                 case "windows": return "窓:\n" + Back.List(this);
