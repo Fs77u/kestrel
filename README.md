@@ -49,10 +49,31 @@ Run this once with your own path, then open a new session.
 claude mcp add --scope user kestrel -- C:\path\to\kestrel\kestrel.exe --mcp
 ```
 
+### Answer from your phone (optional)
+
+With this hook, Claude Code asks you to approve the plan as a question in the chat, so you can also answer it from your phone through Remote Control. Without it, the plan appears in the bar on your PC. Add this to `~/.claude/settings.json`, keeping anything already there:
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          { "type": "command", "command": "C:\\path\\to\\kestrel\\kestrel.exe", "args": ["--answer"], "timeout": 5 }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Each time you answer any question in Claude Code, the hook hands it to Kestrel on the same PC. Kestrel uses it only if the question is its own plan, word for word, and drops the rest. Nothing is sent elsewhere.
+
 ### Quit or remove
 
 - **Quit:** right-click the icon in the notification area.
-- **Remove:** run `claude mcp remove kestrel` if you added it, then delete the folder. Kestrel doesn't add itself to startup.
+- **Remove:** run `claude mcp remove kestrel` if you added it, remove the hook from `settings.json`, then delete the folder. Kestrel doesn't add itself to startup.
 
 When nothing is using it, Kestrel stops watching the screen after 15 seconds and wakes when you give it a task.
 
@@ -106,7 +127,8 @@ Measured on December 24, 2026, with Claude Haiku. Each figure is the median of t
 ### What Kestrel does
 
 - Nothing is touched until you agree to the plan. With no answer for four minutes, it gives up without acting.
-- An MCP client that supports elicitation is sent the same plan, so you can answer there or in the bar, whichever comes first. The wait is then up to 25 minutes. Closing the question doesn't count as a yes. Whether the question reaches your phone depends on the client, and this has not been tested with Claude Code.
+- An MCP client that supports elicitation is sent the same plan, so you can answer there or in the bar, whichever comes first. The wait is then up to 25 minutes. Closing the question doesn't count as a yes. The Claude desktop app dismisses these questions without showing them; use the hook above there.
+- With the hook, your answer goes from Claude Code to Kestrel, not through Claude. Changed wording, changed choices, and answers started from a shell are ignored. This guards against Claude approving its own plan by mistake; it can't stop other malicious software on your PC.
 - Sending, publishing, buying, deleting, account changes, consent, final confirmation and commands are allowed only if that kind was in the plan. Anything else is skipped and reported at the end. Your PC makes this check, separately from Claude.
 - In tasks with irreversible steps, Kestrel stops if a field changes between Claude reading it and the click, for example if a page swaps the recipient. It can't tell whether the original value was right, or catch a change made by the click itself.
 - Password fields are never filled in. Apps listed under `privateApps` are always blacked out. Edit the list in `settings.json`, next to `kestrel.exe`, using process names without `.exe`, such as `"bitwarden"`, then restart Kestrel.

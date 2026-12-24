@@ -49,10 +49,31 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 claude mcp add --scope user kestrel -- C:\path\to\kestrel\kestrel.exe --mcp
 ```
 
+### スマホから答える(任意)
+
+このフックを入れると、解釈の確認がClaude Codeのチャットの質問として出ます。Remote Controlを使えば、スマホからも答えられます。入れなければ、PCのバーに出ます。`~/.claude/settings.json`に、すでにある内容を残したまま加えてください。
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          { "type": "command", "command": "C:\\path\\to\\kestrel\\kestrel.exe", "args": ["--answer"], "timeout": 5 }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Claude Codeの質問に答えるたびに、フックが質問と返事を同じPCのKestrelに渡します。Kestrelは、自分の解釈と一字一句同じ質問への返事だけを使い、ほかは捨てます。外部には送りません。
+
 ### 終了と削除
 
 - **終了:** 通知領域のアイコンを右クリックします。
-- **削除:** Claude Codeに登録していれば`claude mcp remove kestrel`を実行し、フォルダを消します。Windowsの起動時に自動で開く設定はしません。
+- **削除:** Claude Codeに登録していれば`claude mcp remove kestrel`を実行します。フックを入れていれば`settings.json`から消し、最後にフォルダを消します。Windowsの起動時に自動で開く設定はしません。
 
 使っていないときは15秒で画面を見るのをやめ、用件が来ると起きます。
 
@@ -106,7 +127,8 @@ claude mcp add --scope user kestrel -- C:\path\to\kestrel\kestrel.exe --mcp
 ### 守ること
 
 - 合意するまで何も操作しません。4分返事がなければ、何もせずに終わります。
-- 質問の表示(elicitation)に対応したMCPクライアントには、同じ解釈を送ります。バーと、先に答えたほうを採ります。この場合は25分まで待ちます。質問を閉じただけでは、合意になりません。スマホに届くかはクライアントしだいで、Claude Codeではまだ試していません。
+- 質問の表示(elicitation)に対応したMCPクライアントには、同じ解釈を送ります。バーと、先に答えたほうを採ります。この場合は25分まで待ちます。質問を閉じただけでは、合意になりません。Claudeのデスクトップアプリはこの質問を表示せずに取り消すので、上のフックを使ってください。
+- フックを使うと、返事はClaudeを通らず、Claude CodeからKestrelに届きます。文や選択肢を変えた質問への返事と、シェルから送った返事は使いません。Claudeが誤って自分の計画を承認するのを防ぐ仕組みで、PC内のほかの悪意あるソフトまでは防げません。
 - 送信、公開、購入、削除、アカウント、同意、確定、コマンドは、合意した種類だけを行います。それ以外は見送り、最後に知らせます。この判定はClaudeとは別に、PCの中で行います。
 - 取り消せない操作のある用件では、Claudeが読んでから押すまでの間に欄の値が変わると、押さずに止まります(ページが宛先をすり替えた場合など)。元の値が正しいかどうかや、押した瞬間の変化までは分かりません。
 - パスワード欄には入力しません。`privateApps`に書いたアプリは、いつも黒塗りにします。`kestrel.exe`と同じ場所の`settings.json`に、`"bitwarden"`のように`.exe`を除いたプロセス名で書き、Kestrelを開き直します。
