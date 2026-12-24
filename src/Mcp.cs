@@ -38,7 +38,7 @@ namespace Kestrel
         {
             try
             {
-                string s = new StreamReader(Console.OpenStandardInput(), U8).ReadToEnd(); if (s.IndexOf("(Kestrel ") < 0) return 0;
+                string s = new StreamReader(Console.OpenStandardInput(), U8).ReadToEnd(); if (!Directory.GetFiles(@"\\.\pipe\").Any(x => x.EndsWith("\\" + PipeName))) return 0;      // 動いていなければ何もしない。照合は本体が行い、合わない物は捨てる
                 using (var p = new NamedPipeClientStream(".", PipeName, PipeDirection.InOut)) { p.Connect(500); var j = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }; var b = U8.GetBytes(j.Serialize(O("jsonrpc", "2.0", "id", 1, "method", "kestrel/answer", "params", j.DeserializeObject(s))) + "\n"); p.Write(b, 0, b.Length); p.Flush(); new StreamReader(p, U8).ReadLine(); }
             }
             catch { }

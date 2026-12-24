@@ -25,7 +25,7 @@ namespace Kestrel
     // 接続先(Claude Code など)を通して利用者に尋ねた返事。Said が真になるまでは未回答。Lost は尋ねる手段が無かったとき
     public class Far { public volatile bool Said, Lost; public bool Yes; public string Fix; public Action Drop = () => { }; }
     // Claude のチャットの質問で返事をもらうときの控え。返事は Claude の言葉ではなく、Claude Code のフックから届く
-    public class Slip { public string Q, Shown; public double At; public volatile bool Said; public bool Yes; public string Fix; }
+    public class Slip { public string Q, Miss; public double At; public volatile bool Said; public bool Yes; public string Fix; }
     public class Later : Exception { public Later(string m) : base(m) { } }
     public class Ops
     {
@@ -34,15 +34,15 @@ namespace Kestrel
         // 質問の文がこちらの出した物と一字一句同じで、選択肢も2つきりのときだけ返事と認める
         public bool Heard(string q, string[] labels, string answer, string note)
         {
-            var s = Slip; string go = L.T("go"), no = L.T("cancel"); if (s == null || s.Said || Eye.Now - s.At > 1800000 || Flat(q) != Flat(s.Shown)) return false;
-            if (labels.Length != 2 || !labels.Contains(go) || !labels.Contains(no) || string.IsNullOrWhiteSpace(answer)) { Log.W("チャットの返事を使わない: 選択肢か返事の形が違う"); return false; }
+            var s = Slip; string go = L.T("go"), no = L.T("cancel"); if (s == null || s.Said || Eye.Now - s.At > 1800000 ) return false; if (Flat(q) != Flat(s.Q)) { s.Miss = "質問の文が違ったため、返事を使わなかった。"; return false; }
+            if (labels.Length != 2 || !labels.Contains(go) || !labels.Contains(no) || string.IsNullOrWhiteSpace(answer)) { s.Miss = "選択肢が違ったため、返事を使わなかった。"; Log.W("チャットの返事を使わない: 選択肢か返事の形が違う"); return false; }
             note = (note ?? "").Trim(); if (answer == go && note == "") s.Yes = true; else if (answer != no) s.Fix = answer == go ? note : answer.Trim(); s.Said = true; Log.W("チャットの返事: " + (s.Yes ? "進める" : s.Fix != null ? "訂正" : "やめる")); return true;
         }
         bool Chatted(string q, out string fix)
         {
             fix = null; var s = Slip; if (s != null && s.Q == q && s.Said && Eye.Now - s.At <= 1800000) { Slip = null; fix = s.Fix; return s.Yes; }
-            bool again = s != null && s.Q == q && !s.Said && Eye.Now - s.At <= 1800000; if (!again) Slip = s = new Slip { Q = q, Shown = q + "\n(Kestrel " + Guid.NewGuid().ToString("N").Substring(0, 6) + ")", At = Eye.Now };
-            throw new Later((again ? "返事がまだ届いていない。" : "") + "まだ合意していない。次の質問を AskUserQuestion で1つだけ、文も選択肢も変えずに出す。返事が来たら、同じ understanding と irreversible で agree をもう一度呼ぶ(返事はKestrelに直接届く)。AskUserQuestion が使えないときだけ、agree に bar:true を付けてPCのバーで尋ねる。\nheader: Kestrel\noptions: " + L.T("go") + " / " + L.T("cancel") + "\nquestion:\n" + s.Shown);
+            bool again = s != null && s.Q == q && !s.Said && Eye.Now - s.At <= 1800000; if (!again) Slip = s = new Slip { Q = q, At = Eye.Now };
+            throw new Later((again ? s.Miss ?? "返事がまだ届いていない。" : "") + "まだ合意していない。次の質問を AskUserQuestion で1つだけ、文も選択肢も変えずに出す。返事が来たら、同じ understanding と irreversible で agree をもう一度呼ぶ(返事はKestrelに直接届く)。AskUserQuestion が使えないときだけ、agree に bar:true を付けてPCのバーで尋ねる。\nheader: Kestrel\noptions: " + L.T("go") + " / " + L.T("cancel") + "\nquestion(下の全部の行):\n" + q);
         }
         public readonly Eye Eye; public readonly Reader Reader; public readonly Watcher Watch; public readonly IFace Face;
         public Func<bool> Halt = () => false; public bool Unattended;
