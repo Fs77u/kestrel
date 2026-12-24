@@ -97,6 +97,7 @@ namespace Kestrel
 
         static readonly string Steps = Texts.Get("steps.txt");
         static readonly string Intro = Texts.Get("intro.txt");
+        const string Fin = "これで用件が全部済む見込みの操作に付ける、結果の一言。画面の値を読んで答えるだけの用件なら「表示を読んで答えます」のように書く。うまくいけば合意も終わり、終わりを知らせる呼び出しが要らない。続きが要ると分かったら、そのまま act を続けてよい";
 
         static Dictionary<string, object> O(params object[] kv) { var d = new Dictionary<string, object>(); for (int i = 0; i < kv.Length; i += 2) d[(string)kv[i]] = kv[i + 1]; return d; }
         static Dictionary<string, object> P(string type, string desc) { return O("type", type, "description", desc); }
@@ -105,12 +106,13 @@ namespace Kestrel
         static readonly object[] Tools = {
             Tool("look", "画面を見る", "今の画面の画像・部品一覧(番号つき)・直前からの動きを返す。2回目以降は変化した所だけを原寸で返す。window を付けると、隠れている窓も前に出さずに写す。", true, new string[0],
                 "full", P("boolean", "true なら変化だけでなく全体を返す"), "watch", P("number", "この秒数だけ見続け、動きをコマ割りで返す(動画・アニメ用)"), "zoom", O("type", "array", "items", O("type", "number"), "description", "[x,y,幅,高さ] を拡大した画像も返す"), "window", P("string", "背面で見る窓の番号か題名の一部。\"list\" で窓の一覧"), "find", P("string", "部品名にこの文字を含む物だけを一覧にする"), "display", P("string", "見る画面。DISPLAY2 など。auto で主画面"), "save", P("boolean", "画像をファイルにも保存して場所を返す")),
-            Tool("act", "操作する", Steps, false, new[] { "steps" }, "steps", Arrays("操作の並び。例 [[\"open\",\"メモ帳\"],[\"type\",\"こんにちは\"]]"), "window", P("string", "付けると窓を前に出さずに操作する。使えるのは click(左) fill type key(単独) scroll wait と [\"menu\",[\"ファイル\",\"保存\"]]"), "view", O("type", "string", "enum", new[] { "auto", "full", "none" }, "description", "操作後に返す画面。auto は変化した所だけ")),
+            Tool("act", "操作する", Steps, false, new[] { "steps" }, "steps", Arrays("操作の並び。例 [[\"open\",\"メモ帳\"],[\"type\",\"こんにちは\"]]"), "window", P("string", "付けると窓を前に出さずに操作する。使えるのは click(左) fill type key(単独) scroll wait と [\"menu\",[\"ファイル\",\"保存\"]]"), "view", O("type", "string", "enum", new[] { "auto", "full", "none" }, "description", "操作後に返す画面。auto は変化した所だけ"), "finished", P("string", Fin)),
             Tool("reflex", "反射で動く", "規則を渡すと、PC側が毎コマ判定してその場で動く。ゲーム、動く標的、出た瞬間に押す物に使う。前面の窓の中だけで働き、利用者が触るか窓が変わると止まる。条件: {\"color\":\"#00ff00\",\"in\":[x,y,幅,高さ],\"min\":面積} {\"text\":\"文字\",\"in\":[..]} {\"moving\":true,\"in\":[..]} {\"not\":条件}。操作: [\"click\",\"match\"] [\"key\",\"space\"] [\"drag\",\"match\",[x,y]]。match は当たった物の中心。", false, new[] { "rules" },
                 "rules", O("type", "array", "description", "[{\"if\":[条件],\"do\":操作,\"cooldown\":ミリ秒}]", "items", O("type", "object")), "until", O("type", "object", "description", "この条件を満たしたら終わる"), "ms", P("number", "上限ミリ秒(既定20000)"), "max", P("number", "動く回数の上限")),
             Tool("task", "丸ごと任せる", "用件を文章で渡すと、Kestrelの速い操作役(Claude Haiku。詰まると Sonnet)が画面を見ながら最後まで進め、結果を返す。利用者の Claude の利用枠を使う。goal を省くと進行中の用件の続きを待つ。", false, new string[0], "goal", P("string", "用件。必要な値や条件はすべて書く"), "model", O("type", "string", "enum", new[] { "haiku", "sonnet" }), "wait", P("number", "待つ秒数(既定45)。過ぎたら途中経過を返す")),
             Tool("recipe", "手順を覚える", "決まった手順を名前で覚え、Claude を通さずに再生する。steps は act と同じ形で、相手は番号や座標ではなく名前で指す。{宛名} のように書いた所は run のとき with で埋める。", false, new[] { "do" }, "do", O("type", "string", "enum", new[] { "list", "save", "run", "delete" }), "name", P("string", "手順の名前"), "steps", Arrays("save で覚える手順"), "with", O("type", "object", "description", "run で埋める値")),
-            Tool("agree", "解釈を共有する", "新しい用件の最初に1回だけ呼ぶ。用件をどう受け取り、何をするかを利用者のバーに見せて合意を得る。違えば利用者がその場で直した文が返るので、直してもう一度呼ぶ。合意の後は途中の確認が出ない。同じ用件の途中では呼ばない。チャットで尋ねるよう返ったら、その質問をそのまま出し、返事の後に同じ内容でもう一度呼ぶ。", false, new string[0], "bar", P("boolean", "true ならチャットではなくPCのバーで尋ねる"), "finished", P("string", "用件が全部済んだときだけ、結果を一言で書いて渡す。バーが閉じ、合意も終わる。ほかの項目は付けない"), "understanding", P("string", "利用者の言葉での解釈。何をして、どうなれば終わりか。迷った点はどちらに決めたか。1〜3文"), "irreversible", O("type", "array", "items", O("type", "string"), "description", "行う予定の取り消せない操作を「種類: 内容」で全部。種類は " + Guard.KindList + "(英語なら " + Guard.KindListEn + ")。例 [\"送信: 田中さんへ見積書を添付して\"]。無ければ []")),
+            Tool("agree", "解釈を共有して始める", "新しい用件の最初に1回だけ呼ぶ。用件をどう受け取り、何をするかを利用者に見せて合意を得る。steps に最初の操作を書いておけば、合意が出た瞬間に続けて実行し、その結果の画面が返る。違えば利用者がその場で直した文が返るので、直してもう一度呼ぶ。合意の後は途中の確認が出ない。同じ用件の途中では呼ばない。チャットで尋ねるよう返ったら、その質問をそのまま出し、返事の後に何も付けずに agree を呼ぶ。", false, new string[0], "understanding", P("string", "利用者の言葉での解釈。何をして、どうなれば終わりか。50字くらいの1文で。迷った点があるときだけ、どちらに決めたかを足す"), "irreversible", O("type", "array", "items", O("type", "string"), "description", "行う予定の取り消せない操作を「種類: 内容」で全部。種類は " + Guard.KindList + "(英語なら " + Guard.KindListEn + ")。例 [\"送信: 田中さんへ見積書を添付して\"]。無ければ []"),
+                "steps", Arrays("合意が出たら続けて実行する操作。書き方は act の steps と同じ。見てから決めようとせず、用件の最後(保存や、答えの出る画面)まで見当で書き切る。名前が少し違っても、メニューの奥にあっても、手元で探して押す。外れたらそこで止まり、今の画面が返る。画面は必ず返るので look は書かない。ショートカットは ctrl+s のような確かな物だけにし、モードやメニューの項目は名前で指す(名前の違いは手元で直せるが、キーの違いは別の事が起きる)。相手は名前で指す(番号と座標はまだ使えない。絵を描く所は [\"drag\",\"キャンバス\",[30,30],[70,70]] のように、部品の中の割合で指す)。アプリがまだ開いていなければ [\"open\",…]、開いていれば [\"focus\",…] から始める。例 [[\"open\",\"メモ帳\"],[\"type\",\"こんにちは\"],[\"key\",\"ctrl+s\"]]"), "finished", P("string", "steps で用件が全部済む見込みのときに付ける、結果の一言(act の finished と同じ)。understanding を書かずにこれだけを渡すと、用件が済んだ合図になる"), "bar", P("boolean", "true ならチャットではなくPCのバーで尋ねる")),
         };
 
         public class Session
@@ -119,8 +121,8 @@ namespace Kestrel
             static JavaScriptSerializer J() { return new JavaScriptSerializer { MaxJsonLength = int.MaxValue, RecursionLimit = 100 }; }
             public Session(Stream s, Pilot p, IFace f, string d, bool unattended) { io = s; pilot = p; face = f; dir = d; o = new Ops(p.Eye, p.Reader, p.Watch, f) { Grants = new HashSet<string>(), Halt = () => stop || closed, Unattended = unattended }; back = new Back(o); }
             public bool Heard(string q, string[] ls, string a, string note) { return o.Heard(q, ls, a, note); }
-            string extra; bool halted;
-            public void Stop() { stop = true; if (o.Deal != null) { o.Deal = null; halted = true; face.State("idle"); } }
+            string extra; bool halted; Deal last; double lastAt; Dictionary<string, object> pend;       // last: 済んだと知らされたばかりの用件の合意。pend: チャットの返事を待っている agree
+            public void Stop() { stop = true; last = null; if (o.Deal != null) { o.Deal = null; halted = true; face.State("idle"); } }
             public bool Take(string t) { if (o.Deal == null) return false; extra = (extra == null ? "" : extra + " / ") + t; stop = true; return true; }
             void Send(object m) { var b = U8.GetBytes(J().Serialize(m) + "\n"); try { lock (wr) { io.Write(b, 0, b.Length); io.Flush(); } } catch { closed = true; } }
             public void Loop()
@@ -179,14 +181,17 @@ namespace Kestrel
                     if (!(got = Monitor.TryEnter(Ops.Turn, 30000))) throw new OpError("別の操作が実行中。少し待ってから試す"); running = Convert.ToString(id); stop = false; o.Limit(true); face.State(name == "look" || name == "agree" ? "think" : "act");
                     if (Guard.PrivateFront() && name != "agree") throw new OpError("見せない設定のアプリが前面にある。利用者に閉じてもらう");
                     if (o.Deal != null && Eye.Now - o.Deal.Used > 1800000) o.Deal = null;       // 30分使わなければ、次は新しい用件とみなす
+                    
+                    // 済んだはずの用件に続きがあったら、すぐ後なら聞き直さずに続けられる。利用者が次の用件を頼むより短い間だけ。取り消せない操作の許しは引き継がない
+                    if (o.Deal == null && last != null && !halted && (name == "act" || name == "look" || name == "reflex") && Eye.Now - lastAt < 30000) { Log.W("用件の続き"); o.Deal = new Deal { Text = last.Text }; } last = null;
                     if (halted && name != "agree") throw new OpError("利用者が止めた。続けてよいかは、利用者に聞いてから agree で確かめる"); if (o.Deal != null) o.Deal.Used = Eye.Now; else if (name != "agree" && !(name == "recipe" && S(a, "do") != "run")) throw new OpError("先に agree で、用件をどう受け取ったかを利用者に見せる。まだ何もしていない");
                     switch (name)
                     {
                         case "look": Look(a, text, shots); break;
-                        case "act": err = !Act(a, text, shots); break;
+                        case "act": string end = S(a, "finished"); if (end != "" && !Any(a, "steps")) { Over(end, text); break; } err = !Act(a, text, shots); if (end != "") { if (err) text.Append("\n途中で止まったので、用件はまだ終えていない"); else Over(end, text); } break;
                         case "reflex": var d = new Dictionary<string, object>(a); err = !Run(new List<object[]> { new object[] { "reflex", d } }, null, text); Show("auto", text, shots); break;
                         case "recipe": Recipe(a, text, shots, ref err); break;
-                        case "agree": halted = false; string fin = S(a, "finished"); if (fin != "") { o.Deal = null; face.Say(fin); text.Append("終わった"); break; } object fm; a.TryGetValue("irreversible", out fm); o.Agree(S(a, "understanding"), fm, B(a, "bar")); text.Append("合意した。この用件の間は確認が出ない。最後まで進める"); break;
+                        case "agree": Agree(a, text, shots); break;
                         default: throw new OpError("知らない道具: " + name);
                     }
                 }
@@ -201,10 +206,36 @@ namespace Kestrel
                     reply(O("content", c, "isError", err)); Log.W(string.Format("道具 {0} {1:0}ms 画像{2} {3}KB{4}", name, Eye.Now - t0, shots.Count, shots.Sum(s => s.Jpg.Length) / 1024, err ? " 失敗" : ""));
                 }
             }
+            static bool Any(Dictionary<string, object> a, string k) { object v; var l = a.TryGetValue(k, out v) ? Ops.Arr(v) : null; return l != null && l.Length > 0; }
+            void Over(string say, StringBuilder text) { last = o.Deal; lastAt = Eye.Now; o.Deal = null; face.Say(say); text.Append(text.Length > 0 ? "\n" : "").Append("用件を終えた。画像を一目見ておかしな所がなければ、確かめ直さずに1〜2文で答える"); }
+            // 画面を見る前でも、相手を取り違えようのない操作か。だめなら訳を返す
+            static string Unseen(object[] s)
+            {
+                string n = Convert.ToString(s[0]); if (!System.Text.RegularExpressions.Regex.IsMatch(n, "^(open|focus|click|fill|type|key|scroll|drag|move|when|wait|expect|say|shot|clip)$")) return n + " は画面を見てから行う";
+                var d = s.Length > 1 ? s[1] as Dictionary<string, object> : null; bool at = d != null ? d.ContainsKey("at") || d.ContainsKey("change") : (n == "click" || n == "fill" || n == "scroll" || n == "move" || n == "drag") && !(n == "drag" && s.Length == 4 && s[1] is string) && s.Skip(1).Take(n == "drag" ? 2 : 1).Any(q => !(q is string) && !(Ops.Arr(q) != null && Ops.Arr(q).Length == 3 && Ops.Arr(q)[0] is string)); return at ? "番号と座標は画面を見てから使う" : null;
+            }
+            // 解釈への合意を得て、一緒に書かれていた最初の操作をそのまま続ける。合意が出るまでは何もしない
+            void Agree(Dictionary<string, object> a, StringBuilder text, List<Shot> shots)
+            {
+                halted = false; if (S(a, "understanding").Trim() == "" && S(a, "finished") == "" && pend != null) { bool bar = B(a, "bar"); a = new Dictionary<string, object>(pend); if (bar) a["bar"] = true; }      // チャットの返事を受け取った後
+                string plan = S(a, "understanding").Trim(), end = S(a, "finished"), why = null; if (plan == "" && end != "") { Over(end, text); return; }
+                object firm; a.TryGetValue("irreversible", out firm); var all = Any(a, "steps") ? Steps(a["steps"]) : new List<object[]>(); while (all.Count > 0 && "look".Equals(all[all.Count - 1][0])) all.RemoveAt(all.Count - 1); pend = null; try { o.Agree(plan, firm, B(a, "bar")); } catch (Later) { pend = a; throw; }
+                text.Append("合意した。この用件の間は確認が出ない。最後まで進める\n"); bool ok = true; var go = new List<object[]>();
+                try
+                {
+                    string head = all.Count > 0 ? Convert.ToString(all[0][0]) : ""; bool led = head == "open" || head == "focus", aimed = led || o.Aim(plan);
+                    foreach (var s in all) { why = aimed ? Unseen(s) : "前にある窓が用件の相手か確かめられない。focus か open で相手を決める"; if (why != null) break; go.Add(s); }
+                    if (go.Count > 0) { o.Blind = 2; try { ok = Run(go, null, text); } catch (Refused e) { ok = false; text.Append(e.Message); } finally { o.Blind = 0; } text.Append('\n'); Rest(go, ok); }
+                    if (ok && why != null) text.Append((go.Count + 1) + "番目からは行っていない(" + why + ")\n");
+                    var t = new StringBuilder(); try { Look(new Dictionary<string, object> { { "full", true } }, t, shots); } finally { text.Append("今の画面(look は要らない):\n").Append(t); }
+                }
+                catch (OpError e) { ok = false; text.Append(e.Message); }
+                if (end != "") { if (ok && why == null && go.Count > 0) Over(end, text); else text.Append("\n用件はまだ終えていない。続きを行う"); }
+            }
             static bool B(Dictionary<string, object> a, string k) { object v; return a.TryGetValue(k, out v) && v is bool && (bool)v; }
             static string S(Dictionary<string, object> a, string k) { object v; return a.TryGetValue(k, out v) && v != null ? Convert.ToString(v) : ""; }
             void Fore() { if (o.Target != IntPtr.Zero && Native.IsWindow(o.Target) && Ops.AppKey(Hand.External()) == "claude") Hand.Activate(o.Target); }
-            void Show(string mode, StringBuilder text, List<Shot> shots, bool film = false) { var v = o.Look(mode, film, mode == "full" ? 1100 : 450); if (text.Length > 0) text.Append('\n'); text.Append(v.Text); shots.AddRange(v.Images); }
+            void Show(string mode, StringBuilder text, List<Shot> shots, bool film = false) { var v = o.Look(mode, film, 1100); if (text.Length > 0) text.Append('\n'); text.Append(v.Text); shots.AddRange(v.Images); }
 
             void Look(Dictionary<string, object> a, StringBuilder text, List<Shot> shots)
             {
@@ -228,18 +259,33 @@ namespace Kestrel
                     string js = J().Serialize(s); if (js.Length > 160) js = js.Substring(0, 160) + "…"; n++;
                     if (o.Halt()) { text.Append("利用者が止めた。" + (n - 1) + "/" + steps.Count + " まで実行"); return false; }
                     if (b == null) { if (!o.Yield(15000)) { text.Append("利用者が操作中のため待ったが空かなかった。" + (n - 1) + "/" + steps.Count + " まで実行"); return false; } if (n > 1 && o.Watch.LastUser > user) { text.Append("途中で利用者が自分で操作した。" + (n - 1) + "/" + steps.Count + " まで実行。今の画面を見て続ける"); return false; } face.State("act"); }
-                    try { double a = Eye.Now; string op = s.Length > 0 ? Convert.ToString(s[0]) : ""; string note = b != null ? b.Do(op, s) : o.Do(op, s); Log.W(string.Format("  +{0:0}ms {1}{2}", Eye.Now - a, js, o.LastName != null ? " 〈" + o.LastName + "〉" : "")); if (note != null) text.Append(note).Append('\n'); user = o.Watch.LastUser; }
-                    catch (OpError e) { text.Append("実行 " + (n - 1) + "/" + steps.Count + "。" + n + "番目 " + js + " で失敗: " + e.Message); Log.W("  失敗 " + js + " " + e.Message); return false; }
+                    try { double a = Eye.Now; string op = s.Length > 0 ? Convert.ToString(s[0]) : ""; o.Next = b == null && o.Blind > 0 ? steps.Skip(n).Take(2).Where(q => q.Length == 2 && q[1] is string && Convert.ToString(q[0]) == "click").Select(q => (string)q[1]).ToArray() : null; if (b == null && o.Blind == 2 && op != "open" && op != "focus") o.Before(op == "click" || op == "fill"); string note = b != null ? b.Do(op, s) : o.Do(op, s); if (o.Blind == 2 && op != "open" && op != "focus") o.Blind = 1; Log.W(string.Format("  +{0:0}ms {1}{2}", Eye.Now - a, js, o.LastName != null ? " 〈" + o.LastName + "〉" : "")); if (note != null) text.Append(note).Append('\n'); user = o.Watch.LastUser; }
+                    catch (OpError e)
+                    {
+                        string past = b == null && o.Blind > 0 && e.Message.StartsWith("見つからない") ? Guess(steps, n - 1) : null; if (past != null) { text.Append("「" + s[1] + "」という物は無かった。続きは「" + past + "」の中にあったので進めた\n"); Log.W("  飛ばした " + js + " → " + past); continue; }
+                        text.Append("実行 " + (n - 1) + "/" + steps.Count + "。" + n + "番目 " + js + " で失敗: " + e.Message); Log.W("  失敗 " + js + " " + e.Message); return false;
+                    }
                     catch (Refused e) { text.Append("実行 " + (n - 1) + "/" + steps.Count + "。"); throw e; }
                 }
                 text.Append(string.Format("実行 {0}/{0} {1:0.00}秒", n, (Eye.Now - t0) / 1000)); return true;
             }
-            static List<object[]> Steps(object v) { var l = Ops.Arr(v); if (l == null || l.Length == 0) throw new OpError("steps が空"); if (l[0] is string) l = new object[] { v }; return l.Select(x => { var q = Ops.Arr(x); if (q == null || q.Length == 0) throw new OpError("1つの操作は [\"click\",…] のような配列"); return q; }).ToList(); }
+            // 見る前に当て推量で書いた「開くボタン」が無かったとき、続きの物がどのメニューの中かを返す
+            string Guess(List<object[]> l, int i)
+            {
+                Func<int, string> at = k => k < l.Count && l[k].Length == 2 && Convert.ToString(l[k][0]) == "click" ? l[k][1] as string : null; string x = at(i); return x == null ? null : o.Past(x, at(i + 1), at(i + 2));
+            }
+            static List<object[]> Steps(object v) { var l = Ops.Arr(v); if (l == null || l.Length == 0) throw new OpError("steps が空"); if (l[0] is string) l = new object[] { v }; while (l.Length > 1 && Ops.Arr(l[l.Length - 1]) != null && Ops.Arr(l[l.Length - 1]).Length == 1 && "look".Equals(Ops.Arr(l[l.Length - 1])[0])) l = l.Take(l.Length - 1).ToArray();      // 画面はどのみち返る
+                return l.Select(x => { var q = Ops.Arr(x); if (q == null || q.Length == 0) throw new OpError("1つの操作は [\"click\",…] のような配列"); return q; }).ToList(); }
+            // 操作の結果が出そろうまで待つ
+            void Rest(List<object[]> st, bool ok)
+            {
+                double t = Eye.Now, t1; bool sure = ok && Convert.ToString(st[st.Count - 1][0]) == "expect"; if (ok) o.Stir(400); pilot.Eye.Settle(sure ? 50 : 125, sure ? 300 : ok && o.Landed ? 180 : 1500, o.Halt); t1 = Eye.Now; if (ok && !sure) { o.Ready(o.Acted); o.Arrive(); } Log.W(string.Format("  収まり {0:0}ms 読み込みの確かめ {1:0}ms", t1 - t, Eye.Now - t1)); if (Ops.Only != null && t1 - t > 150) Log.W("  変化: " + pilot.Eye.Recent(t));
+            }
             bool Act(Dictionary<string, object> a, StringBuilder text, List<Shot> shots)
             {
                 object v; a.TryGetValue("steps", out v); var st = Steps(v); string w = S(a, "window"), view = S(a, "view");
                 if (w != "") { var h = back.Pick(w); bool r = Run(st, back, text); if (view != "none") { Thread.Sleep(120); if (Native.IsWindow(h)) { var x = back.Look(h); text.Append('\n').Append(x.Text); shots.AddRange(x.Images); } } return r; }
-                bool film = st.Any(s => (string)s[0] == "watch"), ok = Run(st, null, text); bool sure = ok && (string)st[st.Count - 1][0] == "expect"; pilot.Eye.Settle(sure ? 50 : 110, sure ? 300 : 1500, o.Halt); if (!sure) o.Ready(o.Acted); if (view != "none" || !ok) Show(view == "full" ? "full" : "auto", text, shots, film); return ok;
+                bool film = st.Any(s => (string)s[0] == "watch"), ok = Run(st, null, text); Rest(st, ok); if (view != "none" || !ok) Show(view == "full" ? "full" : "auto", text, shots, film); return ok;
             }
             void Recipe(Dictionary<string, object> a, StringBuilder text, List<Shot> shots, ref bool err)
             {

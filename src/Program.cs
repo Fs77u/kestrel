@@ -16,12 +16,12 @@ namespace Kestrel
         [STAThread]
         static int Main(string[] args)
         {
-            if (!Dpi()) Native.SetProcessDPIAware(); Native.timeBeginPeriod(1);
+            if (!Dpi()) Native.SetProcessDPIAware(); Native.timeBeginPeriod(1); ThreadPool.SetMinThreads(32, 32);      // 部品の読み取りは待ちの多い小仕事の集まり。糸が足りないと、増えるまで0.5秒ずつ待たされる
             string dir = AppDomain.CurrentDomain.BaseDirectory; Func<string, string> opt = n => { int i = Array.IndexOf(args, n); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; };
             if (Console.IsOutputRedirected) Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true });
             if (opt("--pipe") != null) Mcp.PipeName = opt("--pipe");
             if (args.Contains("--answer")) return Mcp.Answer();
-            if (args.Contains("--mcp")) return Mcp.Relay(System.Reflection.Assembly.GetExecutingAssembly().Location, (opt("--pipe") != null ? "--pipe " + opt("--pipe") + " " : "") + (opt("--lang") != null ? "--lang " + opt("--lang") + " " : "") + (args.Contains("--test") ? "--test" : ""));
+            if (args.Contains("--mcp")) return Mcp.Relay(System.Reflection.Assembly.GetExecutingAssembly().Location, (opt("--pipe") != null ? "--pipe " + opt("--pipe") + " " : "") + (opt("--lang") != null ? "--lang " + opt("--lang") + " " : "") + (args.Contains("--test") ? "--test" + (opt("--only") != null ? " --only \"" + opt("--only") + "\"" : "") : ""));
             bool tray0 = args.Contains("--tray"), test = args.Contains("--test"); string run = opt("--run"); bool bench = args.Contains("--bench"); Log.Echo = run != null || bench || args.Contains("--movers"); if (test || (run != null && !args.Contains("--ask"))) Ops.Only = opt("--only") ?? "試験場";
             bool mine; var one = new Mutex(true, "Kestrel.single" + opt("--pipe"), out mine); if (!mine && run == null && !bench) return 0;
             Log.Init(Path.Combine(dir, "logs"));
@@ -33,7 +33,7 @@ namespace Kestrel
             try { if (File.Exists(sf)) foreach (var x in js.Deserialize<Dictionary<string, object>>(File.ReadAllText(sf))) set[x.Key] = x.Value; else File.WriteAllText(sf, js.Serialize(set)); } catch (Exception e) { Log.W("設定: " + e.Message); }
             L.Set(opt("--lang") ?? Convert.ToString(set["language"])); Hand.GlideMs = Convert.ToInt32(set["glideMs"]); foreach (var a in (System.Collections.IEnumerable)set["privateApps"]) Guard.Private.Add(Convert.ToString(a).ToLowerInvariant());
 
-            var eye = new Eye { Hidden = Guard.HiddenRects, Quiet = Guard.Quiet }; var reader = new Reader(eye);
+            var eye = new Eye { Hidden = Guard.HiddenRects, Quiet = Guard.Quiet, Steady = Guard.Steady }; var reader = new Reader(eye);
             if (args.Contains("--movers")) { Ops.Only = "試験場"; Ops.ToTest(); var mv = new Movers(eye); var hw = Hand.External(); var ar = Native.Frame(hw); Thread.Sleep(500); bool tw; for (int i = 0; i < 10; i++) { Log.W("前面 " + Native.Title(hw) + " 動作中=" + eye.Flowing() + " 最後の変化" + (int)(Eye.Now - eye.LastChange) + "ms コマ" + eye.Frames); double q = Eye.Now; Log.W(mv.Report(ar) + " " + (int)(Eye.Now - q) + "ms"); if (mv.Last.Count > 0) { q = Eye.Now; var pt = mv.Aim(1, ar, out tw); Log.W("狙い " + pt + " " + (int)(Eye.Now - q) + "ms"); } Thread.Sleep(150); } return 0; }
             if (bench) return Bench(eye, reader);
             eye.Rest = run == null; var watch = new Watcher(); watch.Start(); var la = new Thread(Hand.LoadApps) { IsBackground = true }; la.SetApartmentState(ApartmentState.STA); la.Start();

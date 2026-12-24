@@ -72,6 +72,7 @@ nav b{font-weight:800;font-size:21px;margin-right:auto;display:flex;gap:9px;alig
 /* 計測 */
 .split{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:clamp(32px,5vw,80px)}
 .runs li{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:16px;align-items:center;padding:9px 0}.runs span{font-size:15px;line-height:1.5}.runs div{display:flex;align-items:center;gap:11px;font-weight:700}.runs i{height:22px;background:var(--bar);border-radius:3px;flex:none}.runs .q i{background:var(--fast)}
+.cmp{display:grid;align-items:start;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(36px,5vw,72px);margin-top:36px}.cmp table{table-layout:fixed}.cmp caption{text-align:left;font-weight:700;font-size:19px;padding-bottom:12px}.cmp th{font-size:14px;line-height:1.4;font-weight:700;text-align:left;padding:8px 10px 8px 0;vertical-align:bottom;overflow-wrap:break-word}.cmp tbody th{font-size:15px;line-height:1.5;border-top:1px solid var(--line);vertical-align:top;padding:12px 12px 12px 0}.cmp thead th:first-child{width:34%}.cmp td,.cmp td:first-child{width:auto;padding:12px 10px 12px 0;color:var(--ink);font-weight:700;line-height:1.5}.cmp td:last-child{color:var(--ink)}.cmp i{display:block;height:8px;margin-top:6px;background:var(--sub);border-radius:0 4px 4px 0}.cmp .k i{background:var(--fast)}.cmp small{display:block;font-weight:400;font-size:13px;color:var(--sub)}
 .note{color:var(--sub);font-size:14px;line-height:1.75;margin-top:22px;max-width:48em}
 /* 黒い面 */
 .night{background:var(--tip);color:var(--snow);--sub:#b3b8c0;--line:#3a3d42;--focus:#ffd43b}
@@ -84,7 +85,7 @@ table{width:100%;border-collapse:collapse}td{padding:13px 0;border-top:1px solid
 .step{margin-top:26px}.step p{color:var(--sub);margin-top:4px}
 .lim li{padding:15px 0;border-top:1px solid var(--line)}
 footer{background:var(--wing);color:var(--tip);padding:48px max(5vw,18px);--focus:#17181a}footer .in{display:flex;flex-wrap:wrap;gap:18px 48px;align-items:end}footer strong{font-size:clamp(46px,9vw,120px);line-height:1;font-weight:800;margin-right:auto}footer p{font-size:14px;max-width:34em}
-@media(max-width:900px){.open,.split,.mech{grid-template-columns:minmax(0,1fr)}.three{grid-template-columns:minmax(0,1fr)}nav a{display:none}}
+@media(max-width:900px){.open,.split,.mech,.cmp{grid-template-columns:minmax(0,1fr)}.cmp thead th{font-size:12px;padding-right:4px}.cmp thead th:first-child{width:30%}.three{grid-template-columns:minmax(0,1fr)}nav a{display:none}}
 @media(max-width:600px){.lanes{grid-template-columns:minmax(0,1fr)}.axis{grid-column:1}.desk .side{display:none}.card,.lit{left:20px;width:calc(100% - 40px);width:round(down,100% - 40px,var(--g))}.stage[data-s="3"] .shade{left:20px;width:calc(100% - 40px);width:round(down,100% - 40px,var(--g))}.card{padding:14px}.panel{padding:16px 14px}nav{gap:14px}.say4{grid-template-columns:minmax(0,1fr)}.runs li{grid-template-columns:minmax(0,1fr);gap:4px;padding:11px 0}.sheet{padding:20px 18px}.cut div{padding:12px 10px}.kbar{padding-left:16px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}}
 </style></head><body>
@@ -104,9 +105,10 @@ footer{background:var(--wing);color:var(--tip);padding:48px max(5vw,18px);--focu
 <section class="band night"><div class="in"><h2 data-t="gh">Fast, without guessing</h2><ul class="say4"><li><h3 data-t="g1">Ten identical “Restock” buttons?</h3><p data-t="g1p">Kestrel adds text from the same row, such as “Stamps 8”, to tell them apart.</p></li><li><h3 data-t="g2">A notice covering the button?</h3><p data-t="g2p">It won’t click a hidden button. It closes the notice first.</p></li><li><h3 data-t="g3">A moving target?</h3><p data-t="g3p">It remembers the color and speed, then clicks where the target actually is.</p></li><li><h3 data-t="g4">An error on screen, but Claude says “done”?</h3><p data-t="g4p">Kestrel reads the message, rejects it and has Claude fix the problem.</p></li></ul></div></section>
 <section class="band plate" id="safe"><div class="in"><h2 data-t="sh">Agree on the task first</h2><figure><img src="bar-ask-en.png" width="1352" height="352" data-alt="alt" alt="Kestrel’s bar. It shows its understanding of a request to email a sales total to Tanaka and the irreversible step involved, with Cancel and Go ahead buttons and a field for corrections."></figure>
 <div class="three"><div><h3 data-t="s1">It asks once, up front</h3><p data-t="s1p">You see how it understood the request and what it will do. If something is off, type a correction right there. After you say go, there are no per-app approvals and no prompts along the way.</p></div><div><h3 data-t="s2">Irreversible steps are listed first</h3><p data-t="s2p">Sending, buying, deleting and similar steps are listed before it starts. If it turns out to need a type of step that isn’t on the list, it leaves that part undone and tells you at the end.</p></div><div><h3 data-t="s3">Use the mouse or keyboard and it stops</h3><p data-t="s3p">As soon as you take over, Kestrel pauses. Press Esc to end the task.</p></div></div></div></section>
-<section class="band" id="speed"><div class="in split"><div><h2 data-t="ph">Nine tasks, timed</h2><p class="lead" data-t="pl">From sending the request to Claude saying it’s done.</p><p class="note" data-t="pn">Measured on December 23, 2026, on one development PC with purpose-built test pages. The second round was cut short, so each figure is from one or two runs (averaged when there are two). The previous build got 24 out of 27 right. We haven’t measured success rates in everyday apps or compared it with other products. Since then, Kestrel has started showing how it understood the request before it starts. With that build, we ran five of the tasks once each: all five were right, taking 1.7 to 9.9 seconds, not counting the wait for your reply.</p></div><ul class="runs num" id="runs"></ul></div></section>
+<section class="band" id="speed"><div class="in split"><div><h2 data-t="ph">Nine tasks, timed</h2><p class="lead" data-t="pl">From sending the request to Claude saying it’s done.</p><p class="note" data-t="pn">Measured on December 25, 2026, with Claude Haiku on one development PC, using purpose-built test pages. Each figure is the median of three runs. All 27 runs were right, taking 1.69 to 6.18 seconds each. The plan was accepted automatically, so the wait for your reply isn’t included. We haven’t measured success rates in everyday apps.</p></div><ul class="runs num" id="runs"></ul></div></section>
+<section class="band" id="compare" style="padding-top:0"><div class="in"><h2 data-t="kh">Compared with other tools</h2><p class="lead" data-t="kl">Eight small jobs in apps that come with Windows, from request to answer. Shorter is better.</p><div class="cmp num" id="cmp"></div><p class="note" data-t="kn"></p></div></section>
 <section class="band quick"><div class="in split"><div><h2 data-t="qh">Short commands skip the AI</h2><p class="lead" data-t="ql">When a command can only mean one thing, like “select all”, it runs entirely on your PC.</p></div><ul class="num" id="quick"></ul></div></section>
-<section class="band" id="start"><div class="in split"><div><h2 data-t="ch">Setup</h2><p class="lead" data-t="cl">Get the source from GitHub and run build.ps1 to make kestrel.exe. It uses the compiler that comes with Windows.</p><a class="btn" style="margin-top:22px" href="https://github.com/Fs77u/kestrel">GitHub</a><div class="step"><h3>Claude Code</h3><p data-t="c1">Run this command once, then open a new session.</p></div><div class="cmd"><code id="cmd" translate="no">claude mcp add --scope user kestrel -- C:\path\to\kestrel\kestrel.exe --mcp</code><button class="btn" id="copy" type="button" data-t="copy">Copy</button></div><div class="step"><h3 data-t="c2">Claude chat</h3><p data-t="c2p">We’re preparing a file you can install in the desktop app.</p></div><div class="step"><h3 data-t="c3">On its own</h3><p data-t="c3p">Open kestrel.exe, type a request in the bar at the bottom of the screen and press Enter. Ctrl+Alt+Space shows or hides it.</p></div><div class="step"><h3 data-t="c4">What you need</h3><p data-t="c4p">Windows, with Claude Code signed in. No API key is needed; it counts toward your Claude plan usage.</p></div></div>
+<section class="band" id="start"><div class="in split"><div><h2 data-t="ch">Setup</h2><p class="lead" data-t="cl">Get the source from GitHub and run build.ps1 to make kestrel.exe. It uses the compiler that comes with Windows.</p><a class="btn" style="margin-top:22px" href="https://github.com/Fs77u/kestrel">GitHub</a><div class="step"><h3>Claude Code</h3><p data-t="c1">Run this command once, then open a new session.</p></div><div class="cmd"><code id="cmd" translate="no">claude mcp add --scope user kestrel -- C:\path\to\kestrel\kestrel.exe --mcp</code><button class="btn" id="copy" type="button" data-t="copy">Copy</button></div><div class="step"><h3 data-t="c2">Claude chat</h3><p data-t="c2p">In the desktop app, open Settings → Developer → Edit Config and add Kestrel. The README has the text to paste. We’ve confirmed that the app connects; a full task from chat hasn’t been tested yet.</p></div><div class="step"><h3 data-t="c3">On its own</h3><p data-t="c3p">Open kestrel.exe, type a request in the bar at the bottom of the screen and press Enter. Ctrl+Alt+Space shows or hides it.</p></div><div class="step"><h3 data-t="c4">What you need</h3><p data-t="c4p">Windows, with Claude Code signed in. No API key is needed; it counts toward your Claude plan usage.</p></div></div>
 <div><h3 data-t="toolh">Six tools for Claude</h3><table style="margin-top:16px"><tbody id="tools"></tbody></table></div></div></section>
 <section class="band night"><div class="in split"><h2 data-t="xh">What it can’t do yet</h2><ul class="lim"><li data-t="x1">Watch multiple monitors at once. You have to switch between them.</li><li data-t="x2">Control windows opened as administrator.</li><li data-t="x3">Spot every risky action. It judges by button names and on-screen text, so keep an eye on anything important.</li><li data-t="x4">Keep screen images on your PC. What’s visible goes to Anthropic, which runs Claude. You can black out private apps in settings.</li><li data-t="x5">Run without keeping logs. Typed text is hidden, but your requests and the names of clicked buttons are kept on your PC.</li><li data-t="x6">Skip the AI for short instructions in Chinese or Korean. That shortcut only understands Japanese and English.</li></ul></div></section>
 </main>
@@ -176,8 +178,18 @@ s3:'Use the mouse or keyboard and it stops',
 s3p:'As soon as you take over, Kestrel pauses. Press Esc to end the task.',
 ph:'Nine tasks, timed',
 pl:'From sending the request to Claude saying it’s done.',
-pn:'Measured on December 23, 2026, on one development PC with purpose-built test pages. The second round was cut short, so each figure is from one or two runs (averaged when there are two). The previous build got 24 out of 27 right. We haven’t measured success rates in everyday apps or compared it with other products. Since then, Kestrel has started showing how it understood the request before it starts. With that build, we ran five of the tasks once each: all five were right, taking 1.7 to 9.9 seconds, not counting the wait for your reply.',
-runs:['Move the quote card to Done','Close a notice and keep reading','Click the fastest-moving ball','Book a meeting room','Set the volume to 70 and save','Restock the item with the lowest stock','Register a phone number after fixing an error','Complete a three-screen delivery form','Find and match the last number in a manual'],
+pn:'Measured on December 25, 2026, with Claude Haiku on one development PC, using purpose-built test pages. Each figure is the median of three runs. All 27 runs were right, taking 1.69 to 6.18 seconds each. The plan was accepted automatically, so the wait for your reply isn’t included. We haven’t measured success rates in everyday apps.',
+runs:['Move the quote card to Done','Set the volume to 70 and save','Book a meeting room','Register a phone number after fixing an error','Close a notice and keep reading','Click the fastest-moving ball','Restock the item with the lowest stock','Find and match the last number in a manual','Complete a three-screen delivery form'],
+kh:'Compared with other tools',
+kl:'Eight small jobs in apps that come with Windows, from request to answer. Shorter is better.',
+k1:'With Claude Haiku',
+k2:'With Claude Opus 5.6',
+kj:'Task',
+kp:'Computer use',
+kf:'Failed',
+kc:'%a of %b succeeded',
+kn:'Measured on December 24 and 25, 2026, on one PC. We make Kestrel, and we chose the tasks. Figures are medians of three runs; Terminator ran twice per task and was stopped after 150 seconds. We used Terminator’s default settings. In several failed runs it lost track of the app’s window partway through. This PC had always-on-top windows, including Kestrel’s own, which may have affected it, so results may differ on other PCs. Every tool got the same request and had to work through the app’s screen. Each run started a new conversation, except computer use: it ran in one ongoing conversation, so it could remember where things were, and its times leave out reading the request. We repeated one computer use run because another window covered the value it needed. Kestrel remembers what’s inside menus for 10 minutes, so repeat runs can be faster, and its built-in guide includes an example of drawing a shape.',
+kt:['Multiply two numbers in Calculator','Convert a number to hex in Calculator','Flip a picture in Paint and save it','Resize a picture in Paint and save it','Draw a red rectangle in Paint and save it','Look up the screen-off time in Settings','Look up the screen resolution in Settings','Enter text in Character Map'],
 qh:'Short commands skip the AI',
 ql:'When a command can only mean one thing, like “select all”, it runs entirely on your PC.',
 quick:['Select all','Press the Register button','Scroll down'],
@@ -186,7 +198,7 @@ cl:'Get the source from GitHub and run build.ps1 to make kestrel.exe. It uses th
 c1:'Run this command once, then open a new session.',
 copy:'Copy',
 c2:'Claude chat',
-c2p:'We’re preparing a file you can install in the desktop app.',
+c2p:'In the desktop app, open Settings → Developer → Edit Config and add Kestrel. The README has the text to paste. We’ve confirmed that the app connects; a full task from chat hasn’t been tested yet.',
 c3:'On its own',
 c3p:'Open kestrel.exe, type a request in the bar at the bottom of the screen and press Enter. Ctrl+Alt+Space shows or hides it.',
 c4:'What you need',
@@ -224,7 +236,7 @@ ngb:'その画面を添えてClaudeに戻す',
 form:['会議室の予約','代表者','人数','選択','午前','午後','プロジェクターを使う','予約する','予約しました','鈴木','4名'],
 think:'聞く',
 act:'操作',
-runs:['見積もりのカードを「完了」の枠へ移す','お知らせを閉じて、続きを読む','いちばん速く動く玉を押す','会議室を予約する','音量を70にして保存する','在庫がいちばん少ない品を補充する','電話番号を直しながら登録する','3画面にわたる配達手続きを進める','手引きの最後の番号を探して照合する'],
+runs:['見積もりのカードを「完了」の枠へ移す','音量を70にして保存する','会議室を予約する','電話番号を直しながら登録する','お知らせを閉じて、続きを読む','いちばん速く動く玉を押す','在庫がいちばん少ない品を補充する','手引きの最後の番号を探して照合する','3画面にわたる配達手続きを進める'],
 quick:['全部選択して','登録ボタンを押して','下にスクロール'],
 tools:['画面、部品の番号、動きを見る。2回目からは変わったところだけ','操作をまとめて実行し、結果まで照合する','色や文字が条件に合った瞬間に操作する','用件を丸ごと任せる','手順に名前を付けて保存し、次から再生する','始める前に、用件の解釈を共有する'],
 copied:'コピーしました',
@@ -274,7 +286,17 @@ s3:'マウスやキーに触れると止まる',
 s3p:'自分で操作を始めると、Kestrelは止まります。Escを押すと、その用件を中止します。',
 ph:'9つの用件で測った時間',
 pl:'頼んでから「終わりました」と答えるまでの時間です。',
-pn:'2026年12月23日、開発用のPC 1台と専用の試験ページで計測。2巡目の途中で中断したため、各1〜2回の記録です（2回のものは平均）。1つ前の版では、27回中24回が正解でした。普段使うアプリでの成功率や、ほかの製品との差は測っていません。この計測のあと、開始前に解釈を見せる手順を追加しました。追加後の版では5つの用件を1回ずつ試し、すべて正解で、1.7〜9.9秒でした（利用者の返事を待つ時間は含みません）。',
+pn:'2026年12月25日、Claude Haikuを使い、開発用のPC 1台と専用の試験ページで計測。各3回の中央値です。27回すべて正解で、1回ごとの時間は1.69〜6.18秒でした。解釈には自動で合意したので、返事を待つ時間は含みません。普段使うアプリでの成功率は測っていません。',
+kh:'ほかの道具との比較',
+kl:'Windowsに付属のアプリで8つの用件を頼み、答えが返るまでの時間を比べました。短いほど速い結果です。',
+k1:'Claude Haikuで使った場合',
+k2:'Claude Opus 5.6で使った場合',
+kj:'用件',
+kp:'PC use',
+kf:'失敗',
+kc:'%b回中%a回成功',
+kn:'2026年12月24日と25日に、PC 1台で計測。Kestrelを作ったのも、用件を選んだのも私たちです。数字は3回の中央値で、Terminatorだけは各2回、150秒で打ち切りました。Terminatorは初期設定で使いました。失敗した回のうち何回かは、途中でアプリの窓を見失っていました。このPCにはKestrelの窓を含め、常に手前に表示される窓があり、その影響かもしれません。ほかのPCでは結果が変わる可能性があります。どの道具にも同じ文で頼み、アプリの画面を通して操作させています。毎回新しい会話で始めましたが、PC useだけは1つの会話で続けて測りました。そのため、PC useは前の回で見た位置を覚えていることがあり、時間には用件を読む分が入っていません。PC useの1回は、必要な値が別の窓に隠れたので測り直しました。Kestrelはメニューの中身を10分間覚えるので、2回目以降は速くなることがあります。また、Kestrelに内蔵した説明には、図形を描く例が入っています。',
+kt:['電卓でかけ算をする','電卓で16進数に直す','ペイントの絵を左右反転して保存する','ペイントの絵の大きさを変えて保存する','ペイントで赤い四角を描いて保存する','設定で画面が消えるまでの時間を調べる','設定で画面の解像度を調べる','文字コード表に文字を入れる'],
 qh:'短い指示は、AIに聞かない',
 ql:'「全部選択して」のように意味が一通りに決まる指示は、PCの中だけで実行します。',
 ch:'つなぎ方',
@@ -282,7 +304,7 @@ cl:'GitHubからソースを取得し、build.ps1を実行するとkestrel.exe�
 c1:'次のコマンドを一度だけ実行し、新しいセッションを開きます。',
 copy:'コピー',
 c2:'Claudeのチャット',
-c2p:'デスクトップアプリに追加するファイルを準備しています。',
+c2p:'デスクトップアプリの「設定」→「開発者」→「設定を編集」で開くファイルに、Kestrelを加えます。書く内容はREADMEにあります。アプリとつながることは確かめましたが、チャットから用件を最後まで行う試験はまだです。',
 c3:'単体で使う',
 c3p:'kestrel.exeを開き、画面下のバーに用件を入力してEnter。Ctrl+Alt+Spaceで表示を切り替えられます。',
 c4:'必要なもの',
@@ -358,8 +380,18 @@ s3:'动鼠标或键盘就停',
 s3p:'你自己开始操作时，Kestrel 会暂停。按 Esc 可结束当前任务。',
 ph:'9 项任务的用时',
 pl:'从提出要求到 Claude 回复完成。',
-pn:'2026 年 12 月 23 日，在 1 台开发电脑和专用测试页面上测得。因第二轮中途停止，每项只有 1 到 2 次记录（2 次的取平均值）。上一版 27 次中有 24 次正确。尚未测过日常应用中的成功率，也没有与其他产品对比。测试后新增了开始前说明理解的步骤。新版本把其中 5 项各试了 1 次，全部正确，用时 1.7 到 9.9 秒（不含等待你回复的时间）。',
-runs:['把报价卡片移到“已完成”','关闭通知，继续阅读','点击移动最快的球','预订会议室','把音量设为 70 并保存','为库存最少的商品补货','修正错误并登记电话号码','完成 3 个页面的配送流程','找到手册最后的编号并核对'],
+pn:'2026 年 12 月 25 日，使用 Claude Haiku，在 1 台开发电脑和专用测试页面上测得。每项为 3 次的中位数。27 次全部正确，单次用时 1.69 到 6.18 秒。计划由程序自动同意，因此不含等待你回复的时间。尚未测过日常应用中的成功率。',
+runs:['把报价卡片移到“已完成”','把音量设为 70 并保存','预订会议室','修正错误并登记电话号码','关闭通知，继续阅读','点击移动最快的球','为库存最少的商品补货','找到手册最后的编号并核对','完成 3 个页面的配送流程'],
+kh:'与其他工具对比',
+kl:'在 Windows 自带应用中完成 8 项任务，比较从提出要求到得到答复的时间。越短越快。',
+k1:'使用 Claude Haiku',
+k2:'使用 Claude Opus 5.6',
+kj:'任务',
+kp:'电脑操控（computer use）',
+kf:'失败',
+kc:'%b 次中成功 %a 次',
+kn:'2026 年 12 月 24 日和 25 日，在 1 台电脑上测得。Kestrel 由我们开发，任务也由我们选定。数字为 3 次的中位数；Terminator 每项只测了 2 次，超过 150 秒即停止。Terminator 使用默认设置。失败的几次中，它中途找不到应用窗口了。这台电脑上有始终置顶的窗口（包括 Kestrel 自己的窗口），可能是受其影响，在其他电脑上结果可能不同。所有工具收到的要求相同，并且都必须通过应用的界面操作。每次都从新对话开始，只有电脑操控（computer use）是在同一个对话中连续测的：它可能记得之前看到的位置，用时也不含阅读要求的时间。其中 1 次因所需的数值被其他窗口挡住而重测。Kestrel 会记住菜单内容 10 分钟，因此重复执行时可能更快；它内置的说明中也有绘制图形的示例。',
+kt:['用计算器做乘法','用计算器换算成十六进制','在画图中水平翻转图片并保存','在画图中调整图片大小并保存','在画图中画红色矩形并保存','在设置中查看关闭屏幕的时间','在设置中查看屏幕分辨率','在字符映射表中输入文字'],
 qh:'简短指令不经过 AI',
 ql:'像“全选”这样没有歧义的指令，直接在本地执行。',
 quick:['全选','点击登记按钮','向下滚动'],
@@ -368,7 +400,7 @@ cl:'从 GitHub 获取源代码，运行 build.ps1 即可生成 kestrel.exe。使
 c1:'运行一次下面的命令，然后打开新会话。',
 copy:'复制',
 c2:'Claude 聊天',
-c2p:'可安装到桌面应用的文件正在准备中。',
+c2p:'在桌面应用中打开“设置”→“开发者”→“编辑配置”，加入 Kestrel。要填写的内容见 README。已确认应用能够连接，但还没有从聊天中完整测试过任务。',
 c3:'单独使用',
 c3p:'打开 kestrel.exe，在屏幕下方的输入栏输入要求，按 Enter。按 Ctrl+Alt+Space 显示或隐藏。',
 c4:'所需条件',
@@ -449,8 +481,18 @@ s3:'마우스나 키보드를 쓰면 멈춤',
 s3p:'직접 조작을 시작하면 Kestrel이 멈춥니다. Esc를 누르면 해당 작업을 중단합니다.',
 ph:'9가지 작업에 걸린 시간',
 pl:'요청한 뒤 Claude가 끝났다고 응답할 때까지의 시간입니다.',
-pn:'2026년 12월 23일, 개발용 PC 1대와 전용 시험 페이지에서 측정했습니다. 두 번째 측정이 중간에 중단되어 각 1~2회 기록입니다(2회는 평균값). 이전 버전은 27회 중 24회 성공했습니다. 평소 쓰는 앱에서의 성공률이나 다른 제품과의 차이는 측정하지 않았습니다. 측정 이후, 시작 전에 이해한 내용을 보여 주는 단계가 추가되었습니다. 추가된 버전으로 5가지를 1회씩 시험했고 모두 성공했으며, 소요 시간은 1.7~9.9초였습니다(사용자 응답 대기 시간 제외).',
-runs:['견적 카드를 ‘완료’ 칸으로 옮기기','알림을 닫고 이어서 읽기','가장 빠른 공 누르기','회의실 예약하기','음량을 70으로 바꾸고 저장하기','재고가 가장 적은 품목 보충하기','오류를 고쳐 전화번호 등록하기','3개 화면의 배송 절차 마치기','설명서의 마지막 번호 찾아 대조하기'],
+pn:'2026년 12월 25일, Claude Haiku로 개발용 PC 1대와 전용 시험 페이지에서 측정했습니다. 각 3회의 중앙값입니다. 27회 모두 성공했고, 1회 소요 시간은 1.69~6.18초였습니다. 계획에는 자동으로 동의했으므로 응답을 기다리는 시간은 포함되지 않습니다. 평소 쓰는 앱에서의 성공률은 측정하지 않았습니다.',
+runs:['견적 카드를 ‘완료’ 칸으로 옮기기','음량을 70으로 바꾸고 저장하기','회의실 예약하기','오류를 고쳐 전화번호 등록하기','알림을 닫고 이어서 읽기','가장 빠른 공 누르기','재고가 가장 적은 품목 보충하기','설명서의 마지막 번호 찾아 대조하기','3개 화면의 배송 절차 마치기'],
+kh:'다른 도구와 비교',
+kl:'Windows 기본 앱에서 8가지 작업을 맡기고, 답이 돌아올 때까지의 시간을 비교했습니다. 짧을수록 빠릅니다.',
+k1:'Claude Haiku 사용',
+k2:'Claude Opus 5.6 사용',
+kj:'작업',
+kp:'컴퓨터 사용(computer use)',
+kf:'실패',
+kc:'%b회 중 %a회 성공',
+kn:'2026년 12월 24일과 25일, PC 1대에서 측정했습니다. Kestrel을 만든 것도, 작업을 고른 것도 저희입니다. 수치는 3회의 중앙값이며, Terminator만 작업마다 2회 측정했고 150초가 지나면 중단했습니다. Terminator는 기본 설정으로 사용했습니다. 실패한 경우 중 여러 번은 도중에 앱 창을 찾지 못했습니다. 이 PC에는 Kestrel의 창을 포함해 항상 위에 표시되는 창이 있어 그 영향일 수 있으며, 다른 PC에서는 결과가 다를 수 있습니다. 모든 도구에 같은 문장으로 요청했고, 앱 화면을 통해 조작하게 했습니다. 매번 새 대화에서 시작했지만, 컴퓨터 사용(computer use)만은 하나의 대화에서 이어서 측정했습니다. 그래서 앞에서 본 위치를 기억할 수 있고, 시간에는 요청을 읽는 시간이 빠져 있습니다. 그중 1회는 필요한 값이 다른 창에 가려져 다시 측정했습니다. Kestrel은 메뉴 내용을 10분 동안 기억하므로 반복하면 빨라질 수 있고, 내장된 설명에는 도형을 그리는 예가 들어 있습니다.',
+kt:['계산기로 곱셈하기','계산기로 16진수 변환하기','그림판에서 그림을 좌우로 뒤집어 저장하기','그림판에서 그림 크기를 바꿔 저장하기','그림판에서 빨간 사각형을 그려 저장하기','설정에서 화면 꺼짐 시간 확인하기','설정에서 화면 해상도 확인하기','문자표에 글자 입력하기'],
 qh:'짧은 지시는 AI에 묻지 않습니다',
 ql:'‘모두 선택’처럼 해석의 여지가 없는 지시는 PC에서 바로 실행합니다.',
 quick:['모두 선택','등록 버튼 누르기','아래로 스크롤'],
@@ -459,7 +501,7 @@ cl:'GitHub에서 소스를 받아 build.ps1을 실행하면 kestrel.exe가 만�
 c1:'다음 명령을 한 번 실행하고 새 세션을 여세요.',
 copy:'복사',
 c2:'Claude 채팅',
-c2p:'데스크톱 앱용 설치 파일을 준비하고 있습니다.',
+c2p:'데스크톱 앱에서 ‘설정’ → ‘개발자’ → ‘구성 편집’으로 여는 파일에 Kestrel을 추가합니다. 넣을 내용은 README에 있습니다. 앱과 연결되는 것은 확인했지만, 채팅에서 작업을 끝까지 하는 시험은 아직 하지 않았습니다.',
 c3:'단독 사용',
 c3p:'kestrel.exe를 실행하고 화면 아래 입력줄에 할 일을 입력한 뒤 Enter를 누르세요. Ctrl+Alt+Space로 표시하거나 숨길 수 있습니다.',
 c4:'필요한 것',
@@ -479,7 +521,9 @@ sel:'선택했습니다. Ctrl+C로 복사하세요',
 d1:['예약하기','예약자 스즈키, 4명, 오후, 프로젝터 사용으로 회의실 예약해 줘',['화면을 봄','예약자에 ‘스즈키’','인원을 ‘4명’으로','‘오후’ 선택','프로젝터에 체크','‘예약’을 누름','예약 완료 표시 확인']],
 d2:['오류 고치기','전화번호 090-1234-5678 등록해 줘',['화면을 봄','전화번호 입력','‘등록’을 누름','화면의 오류를 확인함','하이픈을 빼고 다시 입력','다시 ‘등록’','등록 완료 표시 확인'],'연락처 등록','전화번호','등록','오류: 숫자만 입력하세요','등록되었습니다'],
 d3:['움직이는 공 누르기','가장 빨리 움직이는 공을 클릭해 줘',['공 3개의 속도를 읽음','초록 공의 현재 위치를 누름','완료'],'공 3개']}};
-let L,D;const sec=x=>x.toFixed(2)+D.u,TM=[.94,1.01,1.5,2.05,2.57,5.07,5.58,6.45,6.63],AT=[.87,.91,.96,.99,1.03];
+let L,D;const sec=x=>x.toFixed(2)+D.u,TM=[1.80,1.86,1.88,1.89,2.07,2.21,2.99,5.59,6.02],AT=[.87,.91,.96,.99,1.03];
+// 比較。1マスは [成功した回の中央値(秒), 成功, 回数]
+const CMP={h:[[[3.3,3,3],[34.0,3,3],[25.4,2,2]],[[4.8,3,3],[25.9,3,3],[0,0,2]],[[6.8,3,3],[23.7,3,3],[0,0,2]],[[7.6,3,3],[31.1,3,3],[0,0,2]],[[5.8,3,3],[27.4,3,3],[0,0,2]],[[9.7,3,3],[27.4,3,3],[0,0,2]],[[4.6,3,3],[4.6,3,3],[19.9,2,2]],[[3.5,3,3],[18.4,3,3],[0,0,2]]],o:[[[3.4,3,3],[6.3,3,3]],[[4.8,3,3],[10.9,3,3]],[[4.7,3,3],[9.3,3,3]],[[7.1,3,3],[14.7,3,3]],[[5.9,3,3],[7.0,3,3]],[[6.3,3,3],[10.0,3,3]],[[4.9,3,3],[8.8,3,3]],[[4.5,3,3],[4.7,3,3]]]};
 const cur='<svg class="cur" id="cur" viewBox="0 0 24 24"><path d="M13.97 15.76a3 3 0 0 1 1.8-1.8l5.71-2.08a1 1 0 0 0-.1-1.8l-17-7a1 1 0 0 0-1.3 1.3l7 17a1 1 0 0 0 1.86-.04z"/></svg>';
 const set=(i,t)=>$(i).textContent=t,on=i=>$(i).classList.add('on');
 const form=(p,h)=>{const F=D.form,n=i=>h==='h4'?` data-n="${i}"`:'';return `<${h}>${F[0]}</${h}><div class="f">${F[1]}<i id="${p}1"${n(1)}></i></div><div class="f">${F[2]}<i id="${p}2"${n(2)}>${F[3]}</i></div><div class="opt"><span id="${p}3"><i></i>${F[4]}</span><span id="${p}4"${n(3)}><i></i>${F[5]}</span><span id="${p}5"${n(4)}><i class="sq"></i>${F[6]}</span></div><div class="row"><span class="go" id="${p}6"${n(5)}>${F[7]}</span><span class="good" id="${p}7"></span></div>`};
@@ -516,7 +560,9 @@ document.querySelectorAll('[data-t]').forEach(e=>e.innerHTML=D[e.dataset.t]);{co
 $('steps').innerHTML=D.steps.map((x,i)=>`<button type="button"><b><i>${i+1}</i>${x[0]}</b><span>${x[1]}</span></button>`).join('');[...$('steps').children].forEach((b,i)=>b.onclick=()=>go(i+1));go(st);
 $('ticks').innerHTML=AT.map(x=>`<i style="left:${x/2.05*100}%"></i>`).join('');$('axis').innerHTML=[0,.87,2.05].map((x,i)=>`<span style="${i===1?'left:42.4%':''}">${sec(x)}</span>`).join('');
 const A=`<i>${D.think}</i>`,P=`<i class="p">${D.act}</i>`;$('va').innerHTML=(A+P).repeat(5);$('vb').innerHTML=A+P.repeat(5)+A;
-$('runs').innerHTML=D.runs.map((n,i)=>`<li class="${TM[i]<2.06?'q':''}"><span>${n}</span><div><i style="width:${TM[i]/6.63*72}%"></i>${sec(TM[i])}</div></li>`).join('');
+$('runs').innerHTML=D.runs.map((n,i)=>`<li class="${TM[i]<2.06?'q':''}"><span>${n}</span><div><i style="width:${TM[i]/6.02*72}%"></i>${sec(TM[i])}</div></li>`).join('');
+const cell=(c,i,m)=>`<td${i?'':' class="k"'}>${c[1]?c[0].toFixed(1)+D.u:D.kf}${c[1]?`<i style="width:${Math.max(3,c[0]/m*100)}%"></i>`:''}${c[1]<c[2]?`<small>${D.kc.replace('%a',c[1]).replace('%b',c[2])}</small>`:''}</td>`;
+$('cmp').innerHTML=[[D.k1,CMP.h,['Kestrel','Windows-MCP','Terminator']],[D.k2,CMP.o,['Kestrel','PC use']]].map(([n,d,h],j)=>{const m=Math.max(...CMP.h.concat(CMP.o).flat().map(c=>c[0]));return `<table><caption>${n}</caption><thead><tr><th scope="col">${D.kj}</th>${h.map(x=>`<th scope="col" translate="no">${x==='PC use'?D.kp:x}</th>`).join('')}</tr></thead><tbody>${d.map((r,i)=>`<tr><th scope="row">${D.kt[i]}</th>${r.map((c,q)=>cell(c,q,m)).join('')}</tr>`).join('')}</tbody></table>`}).join('');
 $('quick').innerHTML=D.quick.map((n,i)=>`<li>${n}<span>${sec([.08,.25,.49][i])}</span></li>`).join('');
 $('tools').innerHTML=['look','act','reflex','task','recipe','agree'].map((n,i)=>`<tr><td translate="no">${n}</td><td>${D.tools[i]}</td></tr>`).join('');
 const w=S?S.indexOf(s):0;build();$('pick').innerHTML=S.map(x=>`<button type="button">${x.d[0]}</button>`).join('');[...$('pick').children].forEach((b,i)=>b.onclick=()=>play(S[i]));play(S[w],calm)};

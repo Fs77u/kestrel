@@ -6,7 +6,7 @@ Type what you want, and Claude operates your Windows PC. Kestrel shows you how i
 
 ![Kestrel's bar showing its plan, with Cancel and Go ahead buttons](docs/bar-ask-en.png)
 
-Kestrel is one small program that sits in the notification area. You can use it from its own bar, or from Claude Code as an MCP server.
+Kestrel is one small program that sits in the notification area. You can use it from its own bar, or as an MCP server from Claude Code and the chat in the Claude desktop app.
 
 > [!WARNING]
 > Kestrel controls your real mouse and keyboard, and images of your screen are sent to Anthropic. It has been tested on one PC so far. Watch it when the task matters.
@@ -48,6 +48,23 @@ Run this once with your own path, then open a new session.
 ```powershell
 claude mcp add --scope user kestrel -- C:\path\to\kestrel\kestrel.exe --mcp
 ```
+
+### 3. Add it to chat in the Claude desktop app (optional)
+
+In the desktop app, open Settings → Developer → Edit Config and add this, keeping anything already in the file:
+
+```json
+{
+  "mcpServers": {
+    "kestrel": {
+      "command": "C:\\path\\to\\kestrel\\kestrel.exe",
+      "args": ["--mcp"]
+    }
+  }
+}
+```
+
+Then quit the app completely from its icon in the notification area and open it again. Kestrel shows its plan in the bar on your PC. So far we have confirmed that the app connects and lists the tools; a full task from chat has not been tested. Chat in a browser or on a phone can't reach Kestrel directly.
 
 ### Answer from your phone (optional)
 
@@ -99,26 +116,64 @@ Most of the time goes to sending a screenshot and waiting for a reply, so Kestre
 - **Runs each line as it arrives.** It doesn't wait for the whole reply.
 - **Checks results on your PC.** If the expected text appears, there is no second look by Claude.
 - **Reacts without asking.** Rules such as "click when it turns green" run on your PC, and moving targets are tracked up to the moment of the click.
+- **Writes the whole task up front.** From Claude Code or chat, Claude sends its best guess at every step along with the plan. Once you agree, your PC runs them in a row, looks inside menus when a name isn't on screen, and asks Claude again only where the guess was wrong.
 - **Reuses the last answer.** If the request and the screen are exactly the same as last time, it doesn't ask Claude again. This is never used for steps that can't be undone.
 
 Time from sending the request to Claude saying it's done, on one PC with purpose-built test pages. It includes Claude writing the plan, but not the time you take to answer it:
 
 | Task | Seconds |
 |---|---|
-| Set the volume to 70 and save | 1.84 |
-| Book a meeting room | 1.89 |
-| Move the quote card to Done | 1.90 |
-| Click the fastest-moving ball | 2.15 |
-| Close a notice and keep reading | 2.95 |
-| Register a phone number after fixing an error | 3.39 |
-| Restock the item with the lowest stock | 3.51 |
-| Find and match the last number in a manual | 5.25 |
-| Complete a three-screen delivery form | 6.25 |
+| Move the quote card to Done | 1.80 |
+| Set the volume to 70 and save | 1.86 |
+| Book a meeting room | 1.88 |
+| Register a phone number after fixing an error | 1.89 |
+| Close a notice and keep reading | 2.07 |
+| Click the fastest-moving ball | 2.21 |
+| Restock the item with the lowest stock | 2.99 |
+| Find and match the last number in a manual | 5.59 |
+| Complete a three-screen delivery form | 6.02 |
 
 <details>
 <summary>How these were measured</summary>
 
-Measured on December 24, 2026, with Claude Haiku. Each figure is the median of three runs, with a fresh start each time, so no earlier answer was reused. All 27 runs were right; single runs took between 1.75 and 7.23 seconds. The plan was accepted automatically. Success in everyday apps has not been measured, and nothing here has been compared with other products.
+Measured on December 25, 2026, with Claude Haiku on one development PC, using purpose-built test pages. Each figure is the median of three runs. All 27 runs were right, taking 1.69 to 6.18 seconds each. The plan was accepted automatically, so the wait for your reply isn’t included. We haven’t measured success rates in everyday apps.
+
+</details>
+
+### Compared with other tools
+
+Seconds from request to answer for eight small jobs in apps that come with Windows.
+
+With Claude Haiku:
+
+| Task | Kestrel | [Windows-MCP](https://github.com/CursorTouch/Windows-MCP) | [Terminator](https://github.com/mediar-ai/terminator) |
+|---|---|---|---|
+| Multiply two numbers in Calculator | 3.3 | 34.0 | 25.4 |
+| Convert a number to hex in Calculator | 4.8 | 25.9 | Failed (0 of 2) |
+| Flip a picture in Paint and save it | 6.8 | 23.7 | Failed (0 of 2) |
+| Resize a picture in Paint and save it | 7.6 | 31.1 | Failed (0 of 2) |
+| Draw a red rectangle in Paint and save it | 5.8 | 27.4 | Failed (0 of 2) |
+| Look up the screen-off time in Settings | 9.7 | 27.4 | Failed (0 of 2) |
+| Look up the screen resolution in Settings | 4.6 | 4.6 | 19.9 |
+| Enter text in Character Map | 3.5 | 18.4 | Failed (0 of 2) |
+
+With Claude Opus 5.6:
+
+| Task | Kestrel | Computer use |
+|---|---|---|
+| Multiply two numbers in Calculator | 3.4 | 6.3 |
+| Convert a number to hex in Calculator | 4.8 | 10.9 |
+| Flip a picture in Paint and save it | 4.7 | 9.3 |
+| Resize a picture in Paint and save it | 7.1 | 14.7 |
+| Draw a red rectangle in Paint and save it | 5.9 | 7.0 |
+| Look up the screen-off time in Settings | 6.3 | 10.0 |
+| Look up the screen resolution in Settings | 4.9 | 8.8 |
+| Enter text in Character Map | 4.5 | 4.7 |
+
+<details>
+<summary>How these were compared</summary>
+
+Measured on December 24 and 25, 2026, on one PC. We make Kestrel, and we chose the tasks. Figures are medians of three runs; Terminator ran twice per task and was stopped after 150 seconds. We used Terminator’s default settings. In several failed runs it lost track of the app’s window partway through. This PC had always-on-top windows, including Kestrel’s own, which may have affected it, so results may differ on other PCs. Every tool got the same request and had to work through the app’s screen. Each run started a new conversation, except computer use: it ran in one ongoing conversation, so it could remember where things were, and its times leave out reading the request. We repeated one computer use run because another window covered the value it needed. Kestrel remembers what’s inside menus for 10 minutes, so repeat runs can be faster, and its built-in guide includes an example of drawing a shape.
 
 </details>
 
@@ -127,6 +182,7 @@ Measured on December 24, 2026, with Claude Haiku. Each figure is the median of t
 ### What Kestrel does
 
 - Nothing is touched until you agree to the plan. With no answer for four minutes, it gives up without acting.
+- For 30 seconds after a task ends, a follow-up can continue without asking again, but only with steps that can be undone.
 - An MCP client that supports elicitation is sent the same plan, so you can answer there or in the bar, whichever comes first. The wait is then up to 25 minutes. Closing the question doesn't count as a yes. The Claude desktop app dismisses these questions without showing them; use the hook above there.
 - With the hook, your answer goes from Claude Code to Kestrel, not through Claude. Changed wording, changed choices, and answers started from a shell are ignored. This guards against Claude approving its own plan by mistake; it can't stop other malicious software on your PC.
 - Sending, publishing, buying, deleting, account changes, consent, final confirmation and commands are allowed only if that kind was in the plan. Anything else is skipped and reported at the end. Your PC makes this check, separately from Claude.

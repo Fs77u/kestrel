@@ -5,7 +5,8 @@ static class DealTest{ static int bad; static void T(string n,bool ok){Console.W
 [STAThread] static int Main(){ Console.SetOut(new System.IO.StreamWriter(Console.OpenStandardOutput(),new System.Text.UTF8Encoding(false)){AutoFlush=true}); var f=new Face(); var eye=new Eye{Hidden=Guard.HiddenRects,Quiet=Guard.Quiet}; var o=new Ops(eye,new Reader(eye),new Watcher(),f){Grants=new HashSet<string>()};
 L.Set("ja"); T("合意の前は操作できない",E(()=>o.Do("key",new object[]{"key","f13"})).StartsWith("OpError:まだ解釈")&&E(()=>o.Do("clip",new object[]{"clip"})).StartsWith("OpError:まだ解釈"));
 T("断られたら止まる",E(()=>o.Agree("a",new object[0])).StartsWith("Refused")&&o.Deal==null); f.F="宛先は佐藤さん"; T("訂正が返る",E(()=>o.Agree("a",new object[0])).StartsWith("Fixed:利用者の訂正: 宛先は佐藤さん")&&o.Deal==null);
-f.F=null;f.Yes=true; T("種類の無い書き方は通さない",E(()=>o.Agree("a",new object[]{"掃除: 部屋"})).StartsWith("OpError")&&E(()=>o.Agree("a",new object[]{"送信する"})).StartsWith("OpError")&&o.Deal==null);
+f.F=null;f.Yes=true; T("種類の無い書き方は通さない",E(()=>o.Agree("a",new object[]{"送信する"})).StartsWith("OpError")&&o.Deal==null);
+T("取り消せない操作に当たらない物は、見せるだけで許しを出さない",E(()=>o.Agree("a",new object[]{"掃除: 部屋"}))==""&&f.Seen.Contains("掃除: 部屋")&&o.Deal.Kinds.Count==0&&E(()=>o.Check(Guard.Click("送信"))).StartsWith("OpError"));
 T("合意できる",E(()=>o.Agree("報告を送る",new object[]{"送信: 田中さんへ"}))==""&&f.Seen.Contains("田中さんへ")&&!f.Light); int n=f.N;
 T("合意した送信は聞かずに通る",E(()=>o.Check(Guard.Click("送信")))==""&&E(()=>o.Check(Guard.Click("Send")))==""&&f.N==n);
 foreach(var w in new[]{"削除","購入する","注文を確定する","予約を確定","投稿する","公開","同意する","ログイン","アンインストール","Delete","Buy now","送信して購入","すべて許可"}) T("合意に無い物は聞かずに見送る: "+w,E(()=>o.Check(Guard.Click(w))).StartsWith("OpError:合意に無い")&&f.N==n);

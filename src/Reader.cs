@@ -14,7 +14,7 @@ namespace Kestrel
 {
     public class Item
     {
-        public int Id; public string Kind, Name, Value; public string State = "", Key, Near; public Rectangle Box; public bool Secret, Focus, Off; public AutomationElement El;
+        public int Id; public string Kind, Name, Value; public string State = "", Key, Near; public Rectangle Box; public bool Secret, Focus, Off, Folded; public AutomationElement El;
         public Point Center { get { return new Point(Box.X + Box.Width / 2, Box.Y + Box.Height / 2); } }
     }
 
@@ -29,8 +29,12 @@ namespace Kestrel
             {ControlType.Button,"button"},{ControlType.Edit,"edit"},{ControlType.Document,"doc"},{ControlType.MenuItem,"menu"},{ControlType.Hyperlink,"link"},
             {ControlType.CheckBox,"check"},{ControlType.RadioButton,"radio"},{ControlType.ComboBox,"combo"},{ControlType.ListItem,"item"},{ControlType.TabItem,"tab"},
             {ControlType.TreeItem,"tree"},{ControlType.SplitButton,"button"},{ControlType.Slider,"slider"},{ControlType.DataItem,"cell"},{ControlType.Spinner,"spin"} };
+        // 絵を描く面。押す部品ではないが、どこまでが絵かを目で測らずに済むように渡す
+        static readonly Condition Sheet = new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Group), new OrCondition(new[] { "image", "canvas", "Canvas" }.Select(x => (Condition)new PropertyCondition(AutomationElement.AutomationIdProperty, x)).ToArray()));
+        static string KindOf(ControlType t) { string k; return Kinds.TryGetValue(t, out k) ? k : "canvas"; }
+        static string Titled(string kind, string name) { return kind != "canvas" ? name : name.Contains("キャンバス") ? "キャンバス" : "canvas"; }      // 名前が「キャンバスでの ブラシ ツールの使用」のように道具で変わるので、短くそろえる
         static readonly Condition Want = new AndCondition(
-            new OrCondition(Kinds.Keys.Select(k => (Condition)new PropertyCondition(AutomationElement.ControlTypeProperty, k)).ToArray()),
+            new OrCondition(Kinds.Keys.Select(k => (Condition)new PropertyCondition(AutomationElement.ControlTypeProperty, k)).Concat(new[] { Sheet }).ToArray()),
             new PropertyCondition(AutomationElement.IsOffscreenProperty, false));
 
         public Func<IntPtr, bool> Allowed;      // null なら全部読む
@@ -50,12 +54,16 @@ namespace Kestrel
                 if (!known.Contains(w) && Native.IsWindowVisible(w) && !Native.Cloaked(w) && Native.ProcName(w) != "textinputhost") l.Add(w);      // 文字入力の窓は透明で画面全体を覆うので除く
             return l;
         }
+        // 探すために開いて、もう閉じた小窓。消えきるまで少しかかるので、その間は読まない
+        static readonly Dictionary<IntPtr, double> shut = new Dictionary<IntPtr, double>();
+        public static void Shut(IntPtr h) { lock (shut) { foreach (var k in shut.Where(x => Eye.Now - x.Value > 1500).Select(x => x.Key).ToList()) shut.Remove(k); shut[h] = Eye.Now; } }
+        public static bool Gone(IntPtr h) { double t; lock (shut) return shut.TryGetValue(h, out t) && Eye.Now - t < 1500; }
         IEnumerable<IntPtr> Targets(IntPtr fg)
         {
             uint pid = Native.Pid(fg); if (Allowed == null || Allowed(fg)) yield return fg;
             foreach (var h in Wins())
             {
-                if (h == fg || Native.Pid(h) == ownPid || (Allowed != null && !Allowed(h))) continue;
+                if (h == fg || Native.Pid(h) == ownPid || Gone(h) || (Allowed != null && !Allowed(h))) continue;
                 string c = Native.Class(h); RECT r; Native.GetWindowRect(h, out r);
                 if (r.R - r.L < 8 || r.B - r.T < 8) continue;
                 if (c == "#32768" || c == "Shell_TrayWnd" || (Native.Pid(h) == pid && (Native.GetWindowLong(h, -20) & 0x80) != 0) || c.Contains("Popup")) yield return h;
@@ -71,12 +79,20 @@ namespace Kestrel
             lock (awake) awake.Add(fg); return l;
         }
         public List<Item> ScanWindow(IntPtr h) { return Scan(h, true); }
+        static readonly Regex SysMenu = new Regex(@"^(元のサイズに戻す|移動|サイズ変更|最小化|最大化|閉じる|restore|move|size|minimize|maximize|close)\s*(\([a-z]\))?(\s*alt\+f4)?$", RegexOptions.IgnoreCase);
+        // 小窓1つ分の名前と場所だけを手早く読む。番号は付けない
+        public static List<Item> Peek(IntPtr h)
+        {
+            var l = new List<Item>(); var cr = new CacheRequest { TreeScope = TreeScope.Element, AutomationElementMode = AutomationElementMode.Full }; foreach (var p in new[] { AutomationElement.NameProperty, AutomationElement.ControlTypeProperty, AutomationElement.BoundingRectangleProperty, AutomationElement.IsEnabledProperty }) cr.Add(p);
+            try { using (cr.Activate()) foreach (AutomationElement e in AutomationElement.FromHandle(h).FindAll(TreeScope.Subtree, Want)) { var c = e.Cached; var b = BoxOf(c.BoundingRectangle); if (b.Width > 2 && b.Height > 2 && c.Name != "") l.Add(new Item { Kind = KindOf(c.ControlType), Name = Clean(c.Name, 60), Box = b, Off = !c.IsEnabled, El = e }); } } catch (Exception) { }
+            return l.All(i => SysMenu.IsMatch(i.Name)) ? new List<Item>() : l;       // 出たばかりの小窓は、中身ができる前に窓そのものの操作だけを返すことがある
+        }
         readonly Dictionary<string, int> known = new Dictionary<string, int>(); int nextId = 1; IntPtr knownWin;
         List<Item> Scan(IntPtr fg, bool only = false)
         {
             double t = Eye.Now; var res = new List<Item>(); var screen = new Rectangle(0, 0, eye.W, eye.H);
             var cr = new CacheRequest { TreeScope = TreeScope.Element, AutomationElementMode = AutomationElementMode.Full };
-            foreach (var p in new[] { AutomationElement.NameProperty, AutomationElement.ControlTypeProperty, AutomationElement.BoundingRectangleProperty, AutomationElement.IsPasswordProperty, AutomationElement.IsEnabledProperty, AutomationElement.HasKeyboardFocusProperty, AutomationElement.AutomationIdProperty, AutomationElement.RuntimeIdProperty, ValuePattern.ValueProperty, TogglePattern.ToggleStateProperty, SelectionItemPattern.IsSelectedProperty }) cr.Add(p);
+            foreach (var p in new[] { AutomationElement.NameProperty, AutomationElement.ControlTypeProperty, AutomationElement.BoundingRectangleProperty, AutomationElement.IsPasswordProperty, AutomationElement.IsEnabledProperty, AutomationElement.HasKeyboardFocusProperty, AutomationElement.AutomationIdProperty, AutomationElement.RuntimeIdProperty, ValuePattern.ValueProperty, TogglePattern.ToggleStateProperty, SelectionItemPattern.IsSelectedProperty, ExpandCollapsePattern.ExpandCollapseStateProperty }) cr.Add(p);
             foreach (var h in only ? new List<IntPtr> { fg } : Targets(fg).ToList())
             {
                 try
@@ -93,12 +109,16 @@ namespace Kestrel
                         object ts = e.GetCachedPropertyValue(TogglePattern.ToggleStateProperty, true), ss = e.GetCachedPropertyValue(SelectionItemPattern.IsSelectedProperty, true); string state = "";
                         if (ts is ToggleState) state = (ToggleState)ts == ToggleState.On ? "オン" : (ToggleState)ts == ToggleState.Off ? "オフ" : "一部"; else if (ss is bool && (bool)ss) state = "選択中";
                         var rid = e.GetCachedPropertyValue(AutomationElement.RuntimeIdProperty, true) as int[];
-                        res.Add(new Item { State = state, Key = rid == null ? null : string.Join(".", rid), Kind = Kinds[c.ControlType], Name = name, Value = val, Box = b, Secret = c.IsPassword, Focus = c.HasKeyboardFocus, Off = !c.IsEnabled, El = e });
+                        res.Add(new Item { State = state, Key = rid == null ? null : string.Join(".", rid), Kind = KindOf(c.ControlType), Name = Titled(KindOf(c.ControlType), name), Value = val, Box = b, Secret = c.IsPassword, Focus = c.HasKeyboardFocus, Off = !c.IsEnabled, El = e, Folded = ExpandCollapseState.Collapsed.Equals(e.GetCachedPropertyValue(ExpandCollapsePattern.ExpandCollapseStateProperty, true)) });
                         if (res.Count >= 400) break;
                     }
                 }
                 catch (Exception) { }   // 走査中に消えた窓
             }
+            // 値を持たない選択欄は、枠の中で選ばれている項目を値とみなす
+            foreach (var c in res.Where(i => i.Kind == "combo" && string.IsNullOrEmpty(i.Value))) { var on = res.FirstOrDefault(i => i.Kind == "item" && i.State == "選択中" && c.Box.Contains(i.Center)); if (on != null) c.Value = on.Name; }
+            // 一覧の1項目が、同じ名前のボタンを丸ごと包んでいるだけなら、押せる方だけを残す
+            foreach (var i in res.Where(i => i.Kind == "item" && !i.Focus).ToList()) { var b = res.FirstOrDefault(j => j != i && (j.Kind == "button" || j.Kind == "check" || j.Kind == "radio" || j.Kind == "link") && j.Name == i.Name && Math.Abs(j.Center.X - i.Center.X) < 5 && Math.Abs(j.Center.Y - i.Center.Y) < 5); if (b == null) continue; if (b.State == "") b.State = i.State; res.Remove(i); }
             Label(res, fg);
             // 同じ部品には同じ番号を付け続ける(差分だけを送っても番号が通じるように)
             lock (known)
@@ -121,6 +141,12 @@ namespace Kestrel
                 int y = i.Center.Y; var row = txt.Where(t => t.Key.Top <= y && t.Key.Bottom >= y && !i.Box.Contains(t.Key.X + t.Key.Width / 2, t.Key.Y + t.Key.Height / 2)).ToList(); var left = row.Where(t => t.Key.X < i.Box.X).OrderByDescending(t => t.Key.X).Take(3).Reverse().ToList();
                 string s = string.Join(" ", (left.Count > 0 ? left : row.OrderBy(t => t.Key.X).Take(2)).Select(t => t.Value).Distinct()); if (s != "") i.Near = Clean(s, 40);
             }
+            // 行の文字まで同じなら、上へたどって最初に食い違う短い文字(まとまりの見出し)で見分ける
+            foreach (var g in dup.GroupBy(i => i.Kind + Norm(i.Name) + "\n" + i.Near).Where(g => g.Count() > 1))
+            {
+                var up = g.Select(i => txt.Where(t => t.Key.Bottom <= i.Box.Top + 4 && t.Key.X < i.Box.Right && !t.Value.EndsWith("…") && !t.Value.Contains("。")).OrderByDescending(t => t.Key.Y).Select(t => t.Value).Take(12).ToList()).ToList(); int k = 0, n = up.Min(l => l.Count);
+                while (k < n && up.Select(l => l[k]).Distinct().Count() < up.Count) k++; if (k == n) continue; int m = 0; foreach (var i in g) { string h = up[m++][k]; i.Near = i.Near == null || Norm(i.Near) == Norm(i.Name) ? h : Clean(h + " " + i.Near, 40); }
+            }
         }
         static string Clean(string s, int n) { s = Regex.Replace(s ?? "", @"[\s\u200b-\u200f\ue000-\uf8ff]+", " ").Trim(); return s.Length > n ? s.Substring(0, n) + "…" : s; }
 
@@ -134,22 +160,35 @@ namespace Kestrel
                 if (running == null || running.IsCompleted) { itemsSeq = seq; itemsWin = fg; itemsAt = Eye.Now; running = Task.Run(() => ScanReady(fg)); }
                 t = running;
             }
-            if (!t.Wait(budget)) return renumber ? new List<Item>() : Items;
+            if (!t.Wait(budget)) { Late = true; return renumber ? new List<Item>() : Items; } Late = false;
             lock (gate) { if (running == t) running = null; if (t.Result != null) Items = t.Result; }
             if (seq != itemsSeq || fg != itemsWin) lock (gate) itemsSeq = -1;
             return t.Result;
         }
+        public bool Late;       // 直前の読み取りが間に合わず、前の一覧を返したか
         public void Drop() { lock (gate) itemsSeq = -1; }
-        public string Describe(IEnumerable<Item> items)
+        static readonly HashSet<string> Inputs = new HashSet<string> { "edit", "combo", "slider", "spin", "check", "radio" };
+        // 欄の呼び名に余分な言葉が付いている場合(「水平方向」と「水平」)。欄が1つに決まるときだけ
+        public static Item Field(List<Item> l, string want) { string n = Norm(want); return Lone(l.Where(i => !i.Off && Inputs.Contains(i.Kind) && Norm(i.Name).Length > 1 && n.StartsWith(Norm(i.Name))).ToList()); }
+        // 1つに決まればそれ。同じ名前の数字の枠(spin)が並ぶときは、文字を入れる方
+        static Item Lone(List<Item> m) { if (m.Count > 1 && m.All(i => Norm(i.Name) == Norm(m[0].Name)) && m.All(i => i.Kind == "edit" || i.Kind == "spin")) m = m.Where(i => i.Kind == "edit").ToList(); return m.Count == 1 ? m[0] : null; }
+        // 見出しの文字のすぐ右、なければすぐ下にある欄
+        public static Item Beside(List<Item> l, Rectangle t)
+        {
+            var f = l.Where(i => !i.Off && Inputs.Contains(i.Kind)).ToList(); return f.Where(i => i.Center.Y > t.Top - 6 && i.Center.Y < t.Bottom + 6 && i.Box.X >= t.Right - 8 && i.Box.X < t.Right + 400).OrderBy(i => i.Box.X).FirstOrDefault()
+                ?? f.Where(i => i.Box.Top >= t.Bottom - 4 && i.Box.Top < t.Bottom + 50 && i.Box.X < t.Right && i.Box.Right > t.X).OrderBy(i => i.Box.Top).FirstOrDefault();
+        }
+        public string Describe(IEnumerable<Item> items, Func<Item, string> inner = null)
         {
             var sb = new StringBuilder(); double k = 1 / eye.Scale;
             foreach (var i in items.Take(140))
             {
-                sb.Append(i.Id).Append(' ').Append(i.Kind).Append(" \"").Append(i.Name).Append('"');
+                sb.Append('[').Append(i.Id).Append("] ").Append(i.Kind).Append(" \"").Append(i.Name).Append('"');
                 if (!string.IsNullOrEmpty(i.Value) && i.Value != i.Name) sb.Append("=\"").Append(i.Value).Append('"');
                 if (i.Near != null) sb.Append(" 〔").Append(i.Near).Append('〕');
-                sb.Append(' ').Append((int)(i.Center.X * k)).Append(',').Append((int)(i.Center.Y * k));
-                if (i.State != "") sb.Append(' ').Append(i.State); if (i.Focus) sb.Append(" *"); if (i.Off) sb.Append(" 無効"); if (i.Secret) sb.Append(" 秘密"); sb.Append('\n');
+                sb.Append(" @").Append((int)(i.Center.X * k)).Append(',').Append((int)(i.Center.Y * k));
+                if (i.Kind == "canvas") sb.Append(" 範囲[").Append((int)(i.Box.X * k)).Append(',').Append((int)(i.Box.Y * k)).Append(',').Append((int)(i.Box.Width * k)).Append(',').Append((int)(i.Box.Height * k)).Append(']');
+                if (i.State != "") sb.Append(' ').Append(i.State); if (i.Focus) sb.Append(" *"); if (i.Off) sb.Append(" 無効"); if (i.Secret) sb.Append(" 秘密"); string more = inner == null ? null : inner(i); if (more != null) sb.Append(" 開くと{").Append(more).Append('}'); sb.Append('\n');
             }
             return sb.ToString();
         }
@@ -157,8 +196,22 @@ namespace Kestrel
         public static string Norm(string s) { return Regex.Replace((s ?? "").Normalize(NormalizationForm.FormKC), @"[\s,]+|…$", "").ToLowerInvariant(); }
         // 「登録ボタン」「氏名の欄」のような呼び方から、部品名だけを取り出す
         static string Bare(string s) { return Regex.Replace(s, @"(の)?(ボタン|入力欄|選択欄|検索欄|欄|リンク|タブ|メニュー|チェックボックス|アイコン)$", ""); }
+        public static bool Alike(string name, string want) { return Same(name, want) || Core(want).Length > 2 && Core(name) == Core(want); }
         public static bool Same(string a, string b) { a = Norm(a); b = Norm(b); return b != "" && a.Contains(b); }
-        public static Item Match(List<Item> l, string want) { var m = Match1(l, want); string b = Bare(want); return m != null || b == want || b == "" ? m : Match1(l, b); }
+        public static Item Match(List<Item> l, string want) { var m = Match1(l, want); string b = Bare(want); return (m != null || b == want || b == "" ? m : Match1(l, b)) ?? Sign(l, want) ?? Row(l, want) ?? Word(l, want); }
+        // 同じ物を指す別の呼び名。アプリの翻訳で揺れる物だけ。名前がぴったり一致する部品が1つに決まるときに限る
+        static readonly string[] Words = { "長方形|四角形|矩形|四角|rectangle", "楕円|楕円形|円|丸|oval|ellipse", "直線|線|ライン|line", "元に戻す|取り消し|undo", "やり直し|やり直す|redo", "サイズ変更|リサイズ|サイズの変更|resize", "保存|保存する|上書き保存|save", "コピー|複写|copy", "貼り付け|ペースト|paste", "切り取り|カット|cut", "塗りつぶし|塗りつぶす|バケツ|fill",
+            "消しゴム|eraser", "鉛筆|ペン|pencil", "設定|オプション|環境設定|preferences|settings|options", "拡大|ズームイン|zoomin", "縮小|ズームアウト|zoomout", "左右反転|水平方向に反転|水平反転|fliphorizontal|fliphorizontally", "上下反転|垂直方向に反転|垂直反転|flipvertical|flipvertically", "新規|新規作成|新しい|new", "開く|open", "印刷|プリント|print", "検索|探す|search|find",
+            "幅|横幅|横|水平|水平方向|width|horizontal", "高さ|縦幅|縦|垂直|垂直方向|height|vertical", "≡|☰|ハンバーガー|ハンバーガーメニュー|ナビゲーション|ナビゲーションメニュー|ナビゲーションを開く|hamburger|hamburgermenu|navigation|opennavigation", "16進数|hex|hexadecimal", "10進数|dec|decimal", "8進数|oct|octal", "2進数|bin|binary" };
+        static Item Word(List<Item> l, string want) { string n = Norm(want); var g = Words.Select(x => x.Split('|')).FirstOrDefault(x => x.Contains(n)); if (g == null) return null; var r = Lone(l.Where(i => !i.Off && i.Kind != "doc" && i.Kind != "canvas" && g.Any(x => { string y = Norm(i.Name); return y == x || x.EndsWith("進数") && y.StartsWith(x) && Regex.IsMatch(y.Substring(x.Length), "^[0-9a-f]+$"); })).ToList()); if (r != null) Log.W("  別の呼び名: " + want + " → " + r.Name); return r; }       // 「10進数 48,879」のように、名前に今の値が続く物もある
+        // 開閉ボタンの名前がどれも「その他の設定を表示する」のとき、行の見出しで指せるようにする。押しても開くだけの物に限る
+        static Item Row(List<Item> l, string want) { string n = Norm(want); if (n.Length < 3) return null; var m = l.Where(i => !i.Off && i.Folded && i.Near != null && (Norm(i.Near).Contains(n) || i.Near.EndsWith("…") && n.StartsWith(Norm(i.Near)))).ToList(); return m.Count == 1 ? m[0] : null; }
+        // 画面には記号で出ているのに、部品の名前は読み上げ用の言葉になっている物
+        static readonly string[] Signs = { "×|*|✕|乗算|掛ける|multiplyby|multiply", "÷|/|除算|割る|divideby|divide", "+|加算|足す|plus|add", "-|−|減算|引く|minus|subtract", "=|等号|イコール|equals", "%|パーセント|percent", "√|平方根|squareroot", ".|小数点|decimalseparator", "c|ac|クリア|clear", "ce|入力のクリア|クリアエントリ|clearentry", "⌫|バックスペース|backspace" };
+        static Item Sign(List<Item> l, string want) { string n = Norm(want); var g = Signs.Select(x => x.Split('|')).FirstOrDefault(x => x.Contains(n)); return g == null ? null : l.FirstOrDefault(i => !i.Off && i.Kind == "button" && g.Contains(Norm(i.Name))); }
+        // 「左右に反転」と「左右反転」のように、助詞だけが違う物。ちょうど1つに決まるときだけ
+        static string Core(string s) { return Regex.Replace(Norm(s), "[にをのでとへはが・、]", ""); }
+        public static Item Loose(List<Item> l, string want) { string n = Core(want); if (n.Length < 3) return null; var m = l.Where(i => !i.Off && Core(i.Name) == n).ToList(); if (m.Count == 0 && n.Length > 3) m = l.Where(i => !i.Off && Core(i.Name).StartsWith(n)).ToList(); if (m.Count > 1 && m.All(i => i.Name == m[0].Name && i.Box.IntersectsWith(m[0].Box))) return m.OrderBy(i => (long)i.Box.Width * i.Box.Height).First(); return m.Count == 1 ? m[0] : null; }
         static Item Match1(List<Item> l, string want)
         {
             string n = Norm(want); if (n == "") return null;
@@ -174,6 +227,11 @@ namespace Kestrel
         public static object Picked(AutomationElement e)
         {
             object p; try { var c = e.Current.ControlType; if (c == ControlType.RadioButton && e.TryGetCurrentPattern(SelectionItemPattern.Pattern, out p)) return ((SelectionItemPattern)p).Current.IsSelected; if (c == ControlType.CheckBox && e.TryGetCurrentPattern(TogglePattern.Pattern, out p)) return ((TogglePattern)p).Current.ToggleState; } catch { } return null;
+        }
+        // 入り切りのある部品が、いま入っているか。状態を持たない部品は null
+        public static bool? Lit(AutomationElement e)
+        {
+            object p; try { if (e.TryGetCurrentPattern(TogglePattern.Pattern, out p)) return ((TogglePattern)p).Current.ToggleState == ToggleState.On; if (e.Current.ControlType == ControlType.RadioButton && e.TryGetCurrentPattern(SelectionItemPattern.Pattern, out p)) return ((SelectionItemPattern)p).Current.IsSelected; } catch { } return null;
         }
         // つまみは引っ張らずに値を直接入れる
         public static bool Slide(AutomationElement e, string want)
@@ -223,7 +281,7 @@ namespace Kestrel
             {
                 var c = new byte[area.Width * area.Height * 4]; for (int y = 0; y < area.Height; y++) Buffer.BlockCopy(px, ((area.Y + y) * eye.W + area.X) * 4, c, y * area.Width * 4, area.Width * 4); px = c;
             }
-            string n = Norm(want); if (n == "") return null; double t = Eye.Now;
+            string n = Norm(want).Replace('×', 'x'); if (n == "") return null; double t = Eye.Now;      // 絵の「×」は x と読まれる
             try
             {
                 if (ocr == null) ocr = OcrEngine.TryCreateFromUserProfileLanguages(); if (ocr == null) return null;
@@ -241,7 +299,7 @@ namespace Kestrel
                 foreach (var line in r.Lines)
                 {
                     var text = new StringBuilder(); var own = new List<OcrWord>();
-                    foreach (var w in line.Words) foreach (char c in Norm(w.Text)) { text.Append(c); own.Add(w); }
+                    foreach (var w in line.Words) foreach (char c in Norm(w.Text).Replace('×', 'x')) { text.Append(c); own.Add(w); }
                     int at = text.ToString().IndexOf(n, StringComparison.Ordinal); if (at < 0 || text.Length >= bl) continue;
                     var box = own.Skip(at).Take(n.Length).Select(w => new Rectangle(area.X + (int)w.BoundingRect.X, area.Y + (int)w.BoundingRect.Y, (int)w.BoundingRect.Width + 1, (int)w.BoundingRect.Height + 1)).Aggregate(Rectangle.Union);
                     best = box; bl = text.Length;

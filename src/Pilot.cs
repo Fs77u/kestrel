@@ -43,12 +43,14 @@ namespace Kestrel
         }
         readonly object spareGate = new object();
         string tongue = "";
+        // 起動のついでに短い用件を1つ解かせ、「考え込まずに書き始める」調子を先に作っておく
+        const string Warmer = "練習(実際の画面ではない)。新しい用件: 会議を検索して。\n部品: [3] edit \"検索\" @400,80 * / [4] button \"設定\" @700,80\n考え込まず、plan と操作と done をすぐに書く。";
         Brain Start(string model)
         {
             tongue = L.Code;
             var b = new Brain(model, "low", Prompt + "\n- plan・say・ask・done と circle・arrow の説明は、必ず" + L.T("tongue") + "で書く。用件や画面が別の言語でも変えない。plan の種類名は次から選ぶ: " + L.T("kinds"), Path.Combine(dir, "work"));
             var ready = new ManualResetEventSlim(); b.End = x => { if (x != null) { Log.W("準備: " + x); face.Say(x); } ready.Set(); };
-            b.Send("準備確認。[\"done\",\"\"] とだけ返す。"); ready.Wait(20000); Log.W("頭脳 準備 " + (int)b.TotalMs + "ms " + model); return b;
+            b.Send(Warmer); ready.Wait(20000); Log.W("頭脳 準備 " + (int)b.TotalMs + "ms " + model); return b;
         }
         // 用件にある動作を、実際に行った操作と突き合わせる(完了の早合点を手元で見つける)
         string Missing(string goal)
@@ -96,7 +98,7 @@ namespace Kestrel
 
         void SendView(string head, bool film, string mode)
         {
-            var v = O.Look(mode, film, mode == "full" ? 1100 : 450); brain.Send(head + "\n" + v.Text, v.Images.Select(i => i.Jpg).ToArray());
+            var v = O.Look(mode, film, 1100); brain.Send(head + "\n" + v.Text, v.Images.Select(i => i.Jpg).ToArray());
         }
 
         // 同じ文面をもう一度頼まれたとき、前の会話を見せると「もう済んだのでは」と聞き返す。話を引きずらない新しい Claude に替える
@@ -123,7 +125,7 @@ namespace Kestrel
                 string mode = turn == 1 || bad || AlwaysFull ? "full" : "auto"; string[] script = null;
                 if (past != null)
                 {
-                    O.Look(mode, false, mode == "full" ? 1100 : 450); string why = turn > past.Count ? "続きが無い" : O.Seen == null ? "控えられない" : past[turn - 1].Seen.Differs(O.Seen);
+                    O.Look(mode, false, 1100); string why = turn > past.Count ? "続きが無い" : O.Seen == null ? "控えられない" : past[turn - 1].Seen.Differs(O.Seen);
                     if (why == null) { script = Memo.Play(past[turn - 1], O.Seen); Log.W("記憶を使う " + turn + "/" + past.Count); } else { Log.W("記憶と違う: " + why); past = null; }
                 }
                 local = script != null;
@@ -157,7 +159,7 @@ namespace Kestrel
                         if (name == "check")
                         {   // うまくいった印が画面に出ていれば、Claude に見せ直さずに終える
                             string bad1 = O.Complaint(); proof = null; bool saw = turn > 1 && OpsDone == opsAt;      // この応答で何も操作していなければ、Claude が届いた画面を見て判断している
-                            if (bad1 == null && !saw) { proof = O.Proof(4000); if (proof == null && O.Deal != null && O.Deal.Kinds.Count == 0 && O.Pressed && !local && Eye.AnyChange(O.Acted) && !O.Halt()) proof = "(文字の印は無いが、画面が変わりエラーも無い)"; } else if (saw && bad1 == null) proof = "(届いた画面で判断)";
+                            if (bad1 == null && !saw) { proof = O.Proof(4000); if (proof == null && O.Deal != null && O.Deal.Kinds.Count == 0 && O.Pressed && !local && Eye.AnyChange(O.Acted) && O.Menu().Count == 0 && !O.Halt()) proof = "(文字の印は無いが、画面が変わりエラーも無い)"; } else if (saw && bad1 == null) proof = "(届いた画面で判断)";
                             Log.W("手元の確認: " + (proof ?? (bad1 != null ? "エラー " + bad1 : "印なし"))); if (proof != null) { name = "done"; passed = true; sure = !proof.StartsWith("(文字の"); }
                             else { steps = null; if (local) { memo.Drop(goal, used); past = null; } told.Append(bad1 != null ? "操作の後の画面に「" + bad1 + "」と出ている。原因を直して続ける" : "うまくいった印の文字は手元では見つからなかった。届いた画面で判断する"); ok++; Cut(); break; }
                         }
@@ -183,7 +185,7 @@ namespace Kestrel
                 if (stop) { End(L.T("stopped")); return; }
                 if (refused) { Log.W("不許可で終了: " + fail); End(L.T("undone", fail)); return; }
                 if (steer != null) { head = "利用者の追加指示(これを優先): " + steer; steer = null; replan |= O.Grants == null; asked = true; head += "\n目的や取り消せない操作が変わるなら、最初に plan を書き直す。変わらないなら plan は書かない"; Log.W(head); face.State("think"); continue; }
-                if (error != null && fail == null) { Log.W("エラー: " + error); End(error); return; }
+                if (error != null && fail == null && !dropping) { Log.W("エラー: " + error); End(error); return; }
                 if (final != null) { Success = !final.EndsWith("?") && !final.EndsWith("？"); End(final); if (Success) { finished.Add(goal); if (played < turn) Ahead(); } if (Success && (played == turn || passed)) aside = (aside.Length > 600 ? "" : aside == "" ? "" : aside + " / ") + goal + " → " + final + (proof != null ? "(画面の表示: " + proof + ")" : ""); if (played == turn) face.Stat(L.Sec(Eye.Now - t0)); else if (Success && steps != null && O.Deal != null && O.Deal.Kinds.Count == 0) memo.Put(goal, used, steps); Log.W(string.Format("完了 {0:0.00}秒 往復{1} 操作{2}{3}", (Eye.Now - t0) / 1000, turn - played, OpsDone, played > 0 ? " 記憶" + played : "")); return; }
                 if (ok == 0 && fail == null) { End(L.T("empty")); return; }
                 if (fail != null && !fail.StartsWith("利用者")) { stuck++; tried.Add(fail); } else if (ok > 0) stuck = 0;
@@ -193,7 +195,7 @@ namespace Kestrel
                     head = "用件: " + goal + "\n途中まで進めたが、次の失敗で詰まった。別の方法で続ける:\n" + string.Join("\n", tried); fail = null; Eye.Settle(110, 800, Halt); continue;
                 }
                 face.State("think"); if (!look) { Eye.Settle(110, 1500, Halt); O.Ready(O.Acted); }
-                bad = fail != null; head = fail != null ? "失敗: " + fail + "\n(残りは捨てた。成功" + ok + "件)" : "実行済み" + ok + "件"; if (told.Length > 0) head += "\n" + told;
+                bad = fail != null || OpsDone == opsAt; head = fail != null ? "失敗: " + fail + "\n(残りは捨てた。成功" + ok + "件)" : "実行済み" + ok + "件"; if (told.Length > 0) head += "\n" + told;
             }
             End(L.T("limit"));
         }

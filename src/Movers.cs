@@ -95,7 +95,14 @@ namespace Kestrel
         void Put(Track k, Mover m, double t)
         {
             k.X = m.Mid.X; k.Y = m.Mid.Y; k.T = k.Seen = t; k.Hid = false; k.N++; if (k.N < 5) { k.W = Math.Max(k.W, m.Box.Width); k.H = Math.Max(k.H, m.Box.Height); } k.Way.Add(new Dot { T = t, X = k.X, Y = k.Y }); if (k.Way.Count > 700) k.Way.RemoveRange(0, 100);
-            int i = k.Way.Count - 1; while (i > 0 && !k.Way[i - 1].Hid && k.Way[i - 1].T > t - 130) i--; var o = k.Way[i]; if (t - o.T < 25) return; k.Vx = (k.X - o.X) / (t - o.T) * 1000; k.Vy = (k.Y - o.Y) / (t - o.T) * 1000;
+            k.Vx = Pace(k.Way, k.Vx, w => w.X); k.Vy = Pace(k.Way, k.Vy, w => w.Y);
+        }
+        // 直近130msの速さ。途中で折り返していたら、折り返した後だけで測る(またいで平均すると、跳ね返った直後に大きく外す)
+        static double Pace(List<Dot> w, double old, Func<Dot, double> at)
+        {
+            int n = w.Count - 1, i = n, d = 0; bool back = false;
+            while (i > 0 && !w[i - 1].Hid && w[i - 1].T > w[n].T - 130) { double g = at(w[i]) - at(w[i - 1]); int s = Math.Abs(g) < 4 ? 0 : Math.Sign(g); if (d == 0) d = s; else if (s == -d) { back = true; i++; break; } i--; }
+            double dt = w[n].T - w[i].T; return dt >= 25 ? (at(w[n]) - at(w[i])) / dt * 1000 : back ? Math.Abs(old) * d : old;
         }
         // 速さや向きがはっきり変わった所で区切り、「260右へ → 208左へ(1.2秒前から)」のように並べる
         class Leg { public double From, Vx, Vy; public int N; public double Speed { get { return Math.Sqrt(Vx * Vx + Vy * Vy); } } }
@@ -141,11 +148,19 @@ namespace Kestrel
                 lock (gate)
                 {
                     var k = tracks.FirstOrDefault(x => x.No == id); if (k == null) return null; if (k.Mixed) { twin = true; return null; } double now = Eye.Now;
-                    if (!k.Hid && now - k.Seen < 90) { double lead = Math.Min(110, now - k.Seen + 14) / 1000; var p = new Point((int)(k.X + k.Vx * lead), (int)(k.Y + k.Vy * lead)); if (!tracks.Any(o => o != k && now - o.T < 400 && Math.Abs(o.X - p.X) < o.W / 2 + 8 && Math.Abs(o.Y - p.Y) < o.H / 2 + 8)) return p; }
+                    if (!k.Hid && now - k.Seen < 90) { double lead = Math.Min(140, now - k.Seen + 40) / 1000; var p = new Point((int)Turn(k, k.X, k.Vx, lead, w => w.X), (int)Turn(k, k.Y, k.Vy, lead, w => w.Y)); if (!tracks.Any(o => o != k && now - o.T < 400 && Math.Abs(o.X - p.X) < o.W / 2 + 8 && Math.Abs(o.Y - p.Y) < o.H / 2 + 8)) return p; }
                 }
                 Thread.Sleep(4);
             }
             return null;
+        }
+        // lead 秒後の位置。画面に出るまでの遅れ(実測で約40ms)も先読みに含める。前に折り返した所(壁)を越えるなら、跳ね返った先を返す
+        static double Turn(Track k, double x, double v, double lead, Func<Dot, double> at)
+        {
+            double to = x + v * lead; if (Math.Abs(v) < 20) return to; int d = v > 0 ? 1 : -1, i = -1; double far = 0; var w = k.Way;
+            for (int j = 0; j < w.Count && w[j].T < k.Seen - 250; j++) if (!w[j].Hid && (i < 0 || at(w[j]) * d > far)) { i = j; far = at(w[j]) * d; }
+            for (int j = i + 1; i >= 0 && j < w.Count && j < i + 12 && !w[j].Hid; j++) if (at(w[j]) * d < far - 12) { far = Math.Max(far, x * d); return to * d > far ? (2 * far - to * d) * d : to; }
+            return to;
         }
         static string Way(Mover m) { string h = Math.Abs(m.Vx) > m.Speed * 0.38 ? (m.Vx > 0 ? "右" : "左") : "", v = Math.Abs(m.Vy) > m.Speed * 0.38 ? (m.Vy > 0 ? "下" : "上") : ""; return h + v + "へ"; }
         static string Name(Color c)

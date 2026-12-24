@@ -81,6 +81,10 @@ namespace Kestrel
             string n; try { using (var p = System.Diagnostics.Process.GetProcessById((int)id)) n = p.ProcessName.ToLowerInvariant(); } catch { n = ""; }
             lock (names) { if (names.Count > 500) names.Clear(); names[id] = new System.Collections.Generic.KeyValuePair<double, string>(Eye.Now, n); } return n;
         }
+        [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h, uint f);
+        [DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr m, int t, out uint x, out uint y);
+        // 窓のある画面の拡大率(%)
+        public static int Zoom(IntPtr h) { try { uint x, y; return GetDpiForMonitor(MonitorFromWindow(h, 2), 0, out x, out y) == 0 ? (int)Math.Round(x / 0.96) : 100; } catch { return 100; } }
         public static bool Cloaked(IntPtr h) { int v; return DwmGetWindowAttribute(h, 14, out v, 4) == 0 && v != 0; }
     }
 

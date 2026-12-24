@@ -33,7 +33,7 @@ namespace Kestrel
                 using (var g = Graphics.FromImage(b)) { var dc = g.GetHdc(); bool ok; try { ok = Native.PrintWindow(h, dc, 2); } finally { g.ReleaseHdc(dc); } if (!ok) throw new OpError("この窓は背面では写せない"); }
                 using (var s = new Bitmap(b, (int)(W / k), (int)(H / k))) using (var ms = new MemoryStream()) { var en = ImageCodecInfo.GetImageEncoders().First(e => e.MimeType == "image/jpeg"); var ep = new EncoderParameters(1); ep.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 80L); s.Save(ms, en, ep); v.Images.Add(new Shot { Label = "窓", Jpg = ms.ToArray() }); }
             }
-            items = o.Reader.ScanWindow(h); var sb = new StringBuilder("背面の窓: " + Native.Title(h) + "\n部品(番号 種類 \"名前\"=\"値\" 窓の中のx,y):\n");
+            items = o.Reader.ScanWindow(h); var sb = new StringBuilder("背面の窓: " + Native.Title(h) + "\n部品([番号] 種類 \"名前\"=\"値\" @窓の中のx,y):\n");
             foreach (var i in items.Take(140)) { sb.Append(i.Id).Append(' ').Append(i.Kind).Append(" \"").Append(i.Name).Append('"'); if (!string.IsNullOrEmpty(i.Value) && i.Value != i.Name) sb.Append("=\"").Append(i.Value).Append('"'); sb.Append(' ').Append((int)((i.Center.X + Eye.Org.X - r.L) / k)).Append(',').Append((int)((i.Center.Y + Eye.Org.Y - r.T) / k)); if (i.State != "") sb.Append(' ').Append(i.State); if (i.Off) sb.Append(" 無効"); if (i.Secret) sb.Append(" 秘密"); sb.Append('\n'); }
             v.Text = sb.ToString(); return v;
         }

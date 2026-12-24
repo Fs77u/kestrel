@@ -13,7 +13,8 @@ send({id:x.q.id,result:{action:'decline'}});x.r=await x.done;T('断ると始め�
 T('計画の全文と取り消せない操作が届く',x.q.params.message.includes(plan.understanding)&&x.q.params.message.includes('Publish: a test')&&x.q.params.requestedSchema.required[0]==='answer',JSON.stringify(x.q));
 x=await go({action:'accept',content:{answer:'Cancel'}});T('「やめる」を選ぶと始めない',x.r?.err&&/declined/.test(x.r.t));
 x=await go({action:'accept',content:{answer:'Go ahead',change:'use the other file'}});T('訂正は承認にならず、文が返る',x.r?.err&&x.r.t.includes('use the other file')&&(await act()).err,x.r?.t);
-x=await go({action:'accept',content:{answer:'Go ahead'}});T('「進める」で合意になる',x.r&&!x.r.err,x.r?.t);let r=await act();T('合意の後は操作できる',!r.err,r.t);x=await go({action:'decline'});T('次の計画を断ると、前の合意も消える',x.r?.err&&(await act()).err);x=await go({action:'accept',content:{answer:'Go ahead'}});await call('agree',{finished:'done'});T('終わると合意も消える',(await act()).err);
+x=await go({action:'accept',content:{answer:'Go ahead'}});T('「進める」で合意になる',x.r&&!x.r.err,x.r?.t);let r=await act();T('合意の後は操作できる',!r.err,r.t);x=await go({action:'decline'});T('次の計画を断ると、前の合意も消える',x.r?.err&&(await act()).err);x=await go({action:'accept',content:{answer:'Go ahead'}});const pub=()=>call('act',{steps:[['confirm','Publish']],view:'none'});r=await pub();T('合意した取り消せない操作は通る',!r.err,r.t);
+await call('agree',{finished:'done'});r=await pub();T('終わると、取り消せない操作の許しは消える',r.err,r.t);r=await act();T('終わった直後の続きは、元に戻せる操作だけ聞き直さない',!r.err,r.t);
 // 承認とみなしてはいけない返事。どれもバーで待ち続ける。接続を切って終える
 const v=process.argv[2]||'empty',R={empty:{action:'accept',content:{}},none:{action:'accept'},cancel:{action:'cancel'},error:{error:{code:-32601,message:'no'}},odd:{action:'accept',content:{answer:true}}}[v];
 x=await go(R,2500);T('承認とみなさない返事: '+v,x.r===null,x.r?.t);

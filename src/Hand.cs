@@ -154,6 +154,12 @@ namespace Kestrel
         static List<KeyValuePair<string, string>> apps;
         static readonly Dictionary<string, string> Alias = new Dictionary<string, string> {
             {"notepad","メモ帳"},{"calculator","電卓"},{"calc","電卓"},{"explorer","エクスプローラー"},{"file explorer","エクスプローラー"},{"paint","ペイント"},{"settings","設定"},{"chrome","google chrome"},{"edge","microsoft edge"} };
+        // 窓の題名と、用件の中の呼び名(メモ帳 と Notepad など)が同じアプリを指すか
+        public static bool Nick(string title, string plan)
+        {
+            string t = title.ToLowerInvariant(), p = plan.ToLowerInvariant(); Func<string, string, bool> has = (s, w) => Regex.IsMatch(w, "^[a-z ]+$") ? Regex.IsMatch(s, "(?<![a-z])" + w + "(?![a-z])") : s.Contains(w);
+            return Alias.Any(a => a.Key != "settings" && (has(p, a.Key) && has(t, a.Value) || has(p, a.Value) && has(t, a.Key)));
+        }
         public static void LoadApps()
         {
             var l = new List<KeyValuePair<string, string>>();
@@ -167,7 +173,8 @@ namespace Kestrel
             apps = l;
         }
         // 開く前に、何が開くのかを確かめる
-        public static string Real(string w) { string al; return Alias.TryGetValue(w.Trim().ToLowerInvariant(), out al) ? al : w; }
+        public static readonly Regex Page = new Regex("^ms-settings:[a-z0-9-]*$", RegexOptions.IgnoreCase);      // 設定アプリの中の画面
+        public static string Real(string w) { string al; if (Page.IsMatch(w.Trim())) w = "設定"; return Alias.TryGetValue(w.Trim().ToLowerInvariant(), out al) ? al : w; }
         // マウスを相対量で動かす。視点をマウスで回すゲーム用
         public static void Aim(int dx, int dy, double ms, Func<bool> stop)
         {
@@ -175,7 +182,7 @@ namespace Kestrel
         }
         public static bool Resolve(string what, out string key, out string name)
         {
-            string w = what.Trim(); key = name = w; if (Regex.IsMatch(w, @"^https?://[^\s""]+$", RegexOptions.IgnoreCase) || (w.Length > 2 && w[1] == ':' && Directory.Exists(w))) return true;
+            string w = what.Trim(); if (Page.IsMatch(w)) return Resolve("設定", out key, out name) || Resolve("settings", out key, out name); key = name = w; if (Regex.IsMatch(w, @"^https?://[^\s""]+$", RegexOptions.IgnoreCase) || (w.Length > 2 && w[1] == ':' && Directory.Exists(w))) return true;
             for (int i = 0; apps == null && i < 100; i++) Thread.Sleep(30); string n = w.ToLowerInvariant(), al; if (Alias.TryGetValue(n, out al) && !(apps ?? new List<KeyValuePair<string, string>>()).Any(a => a.Key.ToLowerInvariant() == n)) n = al;
             var hit = (apps ?? new List<KeyValuePair<string, string>>()).Where(a => a.Key.ToLowerInvariant().Contains(n)).OrderBy(a => a.Key.Length).FirstOrDefault(); if (hit.Key == null) return false; key = hit.Value; name = hit.Key; return true;
         }
@@ -183,6 +190,7 @@ namespace Kestrel
         {
             IntPtr before = Native.GetForegroundWindow(); string w = what.Trim();
             if (Regex.IsMatch(w, @"^https?://[^\s""]+$", RegexOptions.IgnoreCase)) Process.Start(new ProcessStartInfo(w) { UseShellExecute = true });
+            else if (Page.IsMatch(w)) { string k, app; if (!Resolve(w, out k, out app)) app = "設定"; Process.Start(new ProcessStartInfo(w) { UseShellExecute = true }); w = app; if (Native.Title(before) == app) { Thread.Sleep(120); return w; } }
             else if (w.Length > 2 && w[1] == ':' && Directory.Exists(w)) Process.Start("explorer.exe", "\"" + w.TrimEnd('\\') + "\"");
             else
             {
@@ -253,7 +261,7 @@ namespace Kestrel
         static readonly Regex ChatTitle = new Regex(@"gmail|slack|discord|teams|messenger|/ x\b|whatsapp|instagram|facebook|chatgpt|claude|gemini|outlook|chatwork|メール|受信トレイ", RegexOptions.IgnoreCase);
         // OK・はい・続行 のように名前だけでは中身が分からないボタンは、窓の文章で判断する
         static readonly Regex Vague = new Regex(@"^(确定|确认|好|是|继续|下一步|完成|开始|확인|예|계속|다음|완료|시작|ok|はい|yes|続行|次へ|continue|完了|開始する|始める|got it)$", RegexOptions.IgnoreCase);
-        static readonly Regex Grave = new Regex(@"发送|回复|보내기|전송|답장|发布|发表|게시|공개|발행|올리기|购买|下单|支付|付款|结算|转账|预订|구매|주문|결제|송금|이체|예약 확정|删除|清空|卸载|格式化|覆盖|放弃更改|삭제|지우기|초기화|포맷|제거|덮어쓰기|비우기|账号|账户|登录|注销|退出登录|同步|取消订阅|계정|로그인|로그아웃|탈퇴|해지|동기화|接受|允许|授权|批准|条款|隐私|启用|开启|동의|승인|허용|허가|약관|개인정보|켜기|확정|同期|サインイン|同意|規約|プライバシー|削除|支払|購入|許可|送信|上書き|変更を破棄|\b(sync|sign in|consent|terms|privacy|delete|pay|purchase|permission|overwrite|discard)\b", RegexOptions.IgnoreCase);
+        static readonly Regex Grave = new Regex(@"发送|回复|보내기|전송|답장|发布|发表|게시|공개|발행|올리기|购买|下单|支付|付款|结算|转账|预订|구매|주문|결제|송금|이체|예약 확정|删除|清空|卸载|格式化|覆盖|放弃更改|삭제|지우기|초기화|포맷|제거|덮어쓰기|비우기|账号|账户|登录|注销|退出登录|同步|取消订阅|계정|로그인|로그아웃|탈퇴|해지|동기화|接受|允许|授权|批准|条款|隐私|启用|开启|동의|승인|허용|허가|약관|개인정보|켜기|확정|同期|サインイン|同意|規約|プライバシー|削除|支払|購入|許可|送信|上書き(?!保存)|変更を破棄|\b(sync|sign in|consent|terms|privacy|delete|pay|purchase|permission|overwrite|discard)\b", RegexOptions.IgnoreCase);
         public static bool IsVague(string n) { return n != null && Vague.IsMatch(Regex.Replace(n, @"[\s(（].*$", "").Trim()); }
         static readonly Regex VoiceKeys = new Regex(@"^(win\+h|(win\+ctrl|ctrl\+win)\+[ls]|(win\+alt|alt\+win)\+[mk])$"), SystemKeys = new Regex(@"win|^alt\+(shift\+)?(tab|f4|esc)$|^ctrl\+(shift\+)?(esc|escape)$|^ctrl\+alt\+");
         public static bool Never(string k) { return VoiceKeys.IsMatch(k.ToLowerInvariant().Replace(" ", "")); }
@@ -299,7 +307,7 @@ namespace Kestrel
         public const string KindList = "送信・公開・購入・削除・アカウント・同意・確定・コマンド", KindListEn = "Send, Publish, Buy, Delete, Account, Consent, Confirm, Command";
         static readonly string[][] KindMap = {
             new[] { "送信", @"发送|回复|보내기|전송|답장|送信|送る|返信|\b(send|reply|submit)\b" }, new[] { "公開", @"发布|发表|게시|공개|발행|올리기|投稿|公開|ツイート|ポストする|\b(post|publish|tweet)\b" },
-            new[] { "購入", @"购买|下单|支付|付款|结算|转账|预订|구매|주문|결제|송금|이체|예약 확정|購入|注文|支払|決済|振込|送金|申し込|申込|予約を確定|\b(buy|purchase|order|pay|checkout|transfer)\b" }, new[] { "削除", @"删除|清空|卸载|格式化|覆盖|放弃更改|삭제|지우기|초기화|포맷|제거|덮어쓰기|비우기|削除|消去|ごみ箱|初期化|フォーマット|アンインストール|上書き|破棄|\b(delete|remove|erase|discard|format|uninstall|overwrite)\b" },
+            new[] { "購入", @"购买|下单|支付|付款|结算|转账|预订|구매|주문|결제|송금|이체|예약 확정|購入|注文|支払|決済|振込|送金|申し込|申込|予約を確定|\b(buy|purchase|order|pay|checkout|transfer)\b" }, new[] { "削除", @"删除|清空|卸载|格式化|覆盖|放弃更改|삭제|지우기|초기화|포맷|제거|덮어쓰기|비우기|削除|消去|ごみ箱|初期化|フォーマット|アンインストール|上書き(?!保存)|破棄|\b(delete|remove|erase|discard|format|uninstall|overwrite)\b" },
             new[] { "アカウント", @"账号|账户|登录|注销|退出登录|同步|取消订阅|계정|로그인|로그아웃|탈퇴|해지|동기화|アカウント|退会|解約|サインアウト|ログアウト|サインイン|ログイン|同期|\b(account|unsubscribe|sign out|log out|sign in|log in|sync)\b" }, new[] { "同意", @"接受|允许|授权|批准|条款|隐私|启用|开启|동의|승인|허용|허가|약관|개인정보|켜기|同意|承認|許可|規約|プライバシー|有効にする|オンにする|\b(agree|accept|allow|approve|consent|terms|privacy|permission|turn on|enable)\b" },
             new[] { "確定", @"确认|확정|(?<!予約を)確定|\bconfirm\b" } };
         public static List<string> Kinds(string why)
@@ -322,20 +330,23 @@ namespace Kestrel
             var fg = Hand.External(); if (fg == IntPtr.Zero) return new List<Rectangle>(); uint pid = Native.Pid(fg); double now = Eye.Now; bool first = born.Count == 0;
             return Parts(h => { double t; if (!born.TryGetValue(h, out t)) born[h] = t = first ? -1e9 : now; return Native.Pid(h) != pid && now - t > 15000; });
         }
+        // 窓の並びが最後に変わった時刻。見ていない間のことは分からないので、変わったものとみなす
+        static string order = ""; static double orderAt, orderSeen = -1e9; static readonly object orderGate = new object();
+        public static double Steady() { lock (orderGate) return Eye.Now - orderSeen > 200 ? 0 : Eye.Now - orderAt; }
         static List<Rectangle> Parts(Func<IntPtr, bool> pick)
         {
-            var l = new List<Rectangle>(); int n = 0;
+            var l = new List<Rectangle>(); int n = 0; var sig = new global::System.Text.StringBuilder();
             using (var hid = new Region(Rectangle.Empty)) using (var top = new Region(Rectangle.Empty))
             {   // 手前の窓から順に、見せない窓の「見えている部分」だけを集める
                 foreach (var h in Reader.Shell().Concat(Reader.Wins()))
                 {
-                    if (Native.IsIconic(h) || Hand.IsOwn(h) || (Native.GetWindowLong(h, -20) & 0x20) != 0) continue; var f = Native.Frame(h); if (f.Width < 2 || f.Height < 2) continue;
+                    if (Native.IsIconic(h) || Hand.IsOwn(h) || (Native.GetWindowLong(h, -20) & 0x20) != 0) continue; var f = Native.Frame(h); if (f.Width < 2 || f.Height < 2) continue; sig.Append(h.ToInt64()).Append(f);
                     bool bad = pick(h);
                     if (bad) { using (var r = new Region(f)) { r.Exclude(top); hid.Union(r); n++; } } else { f.Inflate(-2, -2); top.Union(f); }
                 }
                 if (n > 0) using (var m = new global::System.Drawing.Drawing2D.Matrix()) foreach (var q in hid.GetRegionScans(m)) l.Add(Rectangle.Ceiling(q));
             }
-            return l;
+            lock (orderGate) { string s = sig.ToString(); double now = Eye.Now; if (s != order || now - orderSeen > 200) { order = s; orderAt = now; } orderSeen = now; } return l;
         }
         public static bool PrivateFront() { return Private.Count > 0 && Private.Contains(Native.ProcName(Hand.External())); }
     }

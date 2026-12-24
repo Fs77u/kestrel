@@ -34,6 +34,8 @@ namespace Kestrel
         public double LastChange;      // 最後に意味のある変化があった時刻
         int MW, MH;
         public Func<List<Rectangle>> Hidden;   // 黒塗りする範囲
+        public Func<double> Steady;            // 窓の並びが変わらずに過ぎた時間
+        bool Sure { get { return Steady != null && Steady() > Lag; } }      // 並びがずっと同じなら、映像にも今の並びしか写っていない
 
         public Eye()
         {
@@ -165,7 +167,7 @@ namespace Kestrel
         List<Rectangle> Veil()
         {
             if (guard == null) lock (covers) if (guard == null) { guard = new Thread(() => { while (true) { if (asleep) awake.Wait(); try { Sample(); } catch { } Thread.Sleep(30); } }) { IsBackground = true, Priority = ThreadPriority.AboveNormal }; guard.Start(); }
-            Sample(); var l = new List<Rectangle>(); double from = Now - Lag;
+            Sample(); var l = new List<Rectangle>(); double from = Sure ? Now : Now - Lag;
             lock (covers) for (int i = covers.Count - 1; i >= 0; i--) { l.AddRange(covers[i].R); if (covers[i].T < from) break; }   // from の時点で有効だった並びまで
             return l;
         }
@@ -183,6 +185,7 @@ namespace Kestrel
         // 少し前まで隠していた所が、今は隠れていないか。隠す所が増えただけなら、待っても見える物は変わらない
         bool Uncovered()
         {
+            if (Sure) return false;
             lock (covers) { if (covers.Count == 0) return false; var now = covers[covers.Count - 1].R; double from = Now - Lag - 20; for (int i = covers.Count - 1; i >= 0; i--) { if (covers[i].R.Any(r => !Inside(r, now))) return true; if (covers[i].T < from) break; } return false; }
         }
         // 窓の並びが落ち着くまで待つ
@@ -282,15 +285,27 @@ namespace Kestrel
         {
             lock (gate) { double n = Now, t = n; int c = 0; for (int i = changes.Count - 1; i >= 0 && changes[i].T >= since; i--) { if (changes[i].Tiles < 2) continue; if (t - changes[i].T > 200) break; t = changes[i].T; c++; } return n - t > 900 && c >= 9; }
         }
+        // 動き続けている範囲が広いか。1か所で小さく点滅しているだけの画面で、動く物を探して待たないため
+        public bool Roaming() { if (!Flowing()) return false; lock (gate) { double n = Now; int x0 = int.MaxValue, y0 = int.MaxValue, x1 = 0, y1 = 0; foreach (var c in changes.Where(c => n - c.T < 350)) { x0 = Math.Min(x0, c.Box.X); y0 = Math.Min(y0, c.Box.Y); x1 = Math.Max(x1, c.Box.Right); y1 = Math.Max(y1, c.Box.Bottom); } return (long)(x1 - x0) * (y1 - y0) > 4L * Tile * Tile; } }
+        // 選択した範囲の点線のように、同じ所だけが小さく動き続けている。待っても静まらないので、静かな画面と同じに扱う
+        public bool Ticking(double since)
+        {
+            lock (gate)
+            {
+                double n = Now, from = Math.Max(since, n - 700); var c = changes.Where(x => x.T >= from).ToList(); if (c.Count < 8 || n - c[0].T < 550 || c.Any(x => x.Tiles > 12)) return false;
+                Rectangle a = c[0].Box, b = c[c.Count - 1].Box; for (int i = 0; i < c.Count; i++) if (i < c.Count / 2) a = Rectangle.Union(a, c[i].Box); else b = Rectangle.Union(b, c[i].Box); a.Inflate(Tile, Tile); return a.Contains(b);
+            }
+        }
         public bool Flowing() { lock (gate) { double n = Now; return changes.Count(x => n - x.T < 350) >= 6 && n - LastChange < 110; } }
-        public string MotionText(double since)
+        // path: 動いた道筋も添える。操作して静まった画面では、小窓が開いた跡などが並ぶだけなので付けない
+        public string MotionText(double since, bool path = true)
         {
             List<Change> c; lock (gate) c = changes.Where(x => x.T >= since && x.Tiles >= 2).ToList();
             if (c.Count == 0) return "画面の変化なし";
             double now = Now, k = 1 / Scale;
             var u = c[0].Box; foreach (var x in c) u = Rectangle.Union(u, x.Box);
             string s = string.Format("{0}コマ変化 範囲[{1},{2},{3},{4}] 最後の変化{5:0.0}秒前", c.Count, (int)(u.X * k), (int)(u.Y * k), (int)(u.Width * k), (int)(u.Height * k), (now - c[c.Count - 1].T) / 1000);
-            if (c.Count >= 6 && c.Average(x => x.Tiles) < GW * GH * 0.06)
+            if (path && c.Count >= 6 && c.Average(x => x.Tiles) < GW * GH * 0.06)
             {
                 var p = new List<string>(); int n = Math.Min(12, c.Count);
                 for (int i = 0; i < n; i++) { var x = c[i * (c.Count - 1) / (n - 1)]; p.Add(string.Format("{0:0.0}s:{1},{2}", (now - x.T) / 1000, (int)((x.Box.X + x.Box.Width / 2) * k), (int)((x.Box.Y + x.Box.Height / 2) * k))); }
@@ -306,6 +321,36 @@ namespace Kestrel
             while (Now - t0 < max && !stop()) { if (Now - Math.Max(LastChange, t0 - quiet * 0.5) >= quiet || (Now - t0 > 450 && Flowing())) return; Thread.Sleep(4); }
         }
 
+        // 中身のない平らなマスの割合。切り替わったばかりで、まだ空のページを見分けるため
+        public double Flat(Rectangle a)
+        {
+            a.Intersect(new Rectangle(0, 0, W, H)); int n = 0, f = 0;
+            lock (gate) fixed (byte* p = cur)
+                for (int y = a.Y; y + Tile <= a.Bottom; y += Tile)
+                    for (int x = a.X; x + Tile <= a.Right; x += Tile)
+                    {
+                        int r0 = 255, g0 = 255, b0 = 255, r1 = 0, g1 = 0, b1 = 0;
+                        for (int j = 2; j < Tile; j += 5) { byte* q = p + ((long)(y + j) * W + x + 2) * 4; for (int i = 2; i < Tile; i += 5, q += 20) { if (q[0] < b0) b0 = q[0]; if (q[0] > b1) b1 = q[0]; if (q[1] < g0) g0 = q[1]; if (q[1] > g1) g1 = q[1]; if (q[2] < r0) r0 = q[2]; if (q[2] > r1) r1 = q[2]; } }
+                        n++; if (r1 - r0 < 13 && g1 - g0 < 13 && b1 - b0 < 13) f++;
+                    }
+            return n == 0 ? 0 : (double)f / n;
+        }
+        // 部品の場所に、まだ何も描かれていないか。周りまで同じ色のときだけ「無い」とみなす(色見本のような一色の部品は、縁で見分けられる)
+        public bool Blank(byte[] px, Rectangle r)
+        {
+            r.Inflate(3, 3); r.Intersect(new Rectangle(0, 0, W, H)); if (r.Width < 8 || r.Height < 8) return false; int r0 = 255, g0 = 255, b0 = 255, r1 = 0, g1 = 0, b1 = 0;
+            lock (gate) fixed (byte* p = px ?? cur)
+                for (int y = r.Y; y < r.Bottom; y++)
+                {
+                    byte* q = p + ((long)y * W + r.X) * 4; for (int x = r.X; x < r.Right; x++, q += 4) { if (q[0] < b0) b0 = q[0]; if (q[0] > b1) b1 = q[0]; if (q[1] < g0) g0 = q[1]; if (q[1] > g1) g1 = q[1]; if (q[2] < r0) r0 = q[2]; if (q[2] > r1) r1 = q[2]; }
+                    if (r1 - r0 > 24 || g1 - g0 > 24 || b1 - b0 > 24) return false;
+                }
+            return true;
+        }
+        // 空に近い画面で、小さな印だけが動き続けている(読み込み中の輪など)。文字の印の点滅は0.5秒に1回なので当たらない
+        public bool Spinning(Rectangle a) { int n; lock (gate) { double t = Now - 450; n = changes.Count(c => c.T > t && c.Tiles <= 3 && a.IntersectsWith(c.Box)); } return n >= 2 && Flat(a) > 0.8; }
+        public bool Beyond(double since, Rectangle r) { lock (gate) for (int i = changes.Count - 1; i >= 0 && changes[i].T >= since; i--) if (!r.Contains(changes[i].Box)) return true; return false; }
+        public string Recent(double since) { lock (gate) return string.Join(" ", changes.Where(c => c.T >= since).Select(c => (int)(c.T - since) + ":" + c.Tiles + "[" + c.Box.X + "," + c.Box.Y + "," + c.Box.Width + "," + c.Box.Height + "]").Take(40)); }
         public Change ChangedSince(double since, Rectangle area)
         {
             lock (gate)
