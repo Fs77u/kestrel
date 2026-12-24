@@ -157,8 +157,9 @@ namespace Kestrel
             var l = new List<KeyValuePair<string, string>>();
             try
             {
-                dynamic sh = Activator.CreateInstance(System.Type.GetTypeFromProgID("Shell.Application"));
-                foreach (dynamic i in sh.NameSpace("shell:AppsFolder").Items()) l.Add(new KeyValuePair<string, string>((string)i.Name, (string)i.Path));
+                Func<object, string, bool, object[], object> of = (o, n, call, a) => o.GetType().InvokeMember(n, call ? System.Reflection.BindingFlags.InvokeMethod : System.Reflection.BindingFlags.GetProperty, null, o, a);
+                object sh = Activator.CreateInstance(System.Type.GetTypeFromProgID("Shell.Application")), list = of(of(sh, "NameSpace", true, new object[] { "shell:AppsFolder" }), "Items", true, null);
+                foreach (object i in (System.Collections.IEnumerable)list) l.Add(new KeyValuePair<string, string>((string)of(i, "Name", false, null), (string)of(i, "Path", false, null)));
             }
             catch (Exception e) { Log.W("アプリ一覧: " + e.Message); }
             apps = l;

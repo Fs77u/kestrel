@@ -41,15 +41,23 @@ namespace Kestrel
             var t = new Thread(Loop) { IsBackground = true, Priority = ThreadPriority.AboveNormal, Name = "eye" };
             t.Start();
         }
+        // 誰も使っていない間は画面を見るのをやめ、履歴のメモリも返す。使う側は Hold(true) から Hold(false) までの間、起きていることを当てにできる
+        public bool Rest; int holds; double usedAt; volatile bool asleep; readonly object nap = new object(); readonly AutoResetEvent call = new AutoResetEvent(false); readonly ManualResetEventSlim awake = new ManualResetEventSlim(true);
+        public void Hold(bool on)
+        {
+            lock (nap) { holds += on ? 1 : -1; usedAt = Now; if (!on || !asleep) return; }
+            call.Set(); awake.Wait(2000);
+        }
         // 見る画面を切り替える。範囲は仮想画面の座標
-        public void Switch(Rectangle r) { switched.Reset(); lock (gate) next = r; if (!switched.Wait(4000)) throw new OpError("画面を切り替えられない"); }
+        public void Switch(Rectangle r) { Hold(true); try { Turn(r); } finally { Hold(false); } }
+        void Turn(Rectangle r) { switched.Reset(); lock (gate) next = r; if (!switched.Wait(4000)) throw new OpError("画面を切り替えられない"); }
         void Size(Rectangle r)
         {
             Org = r.Location; W = r.Width; H = r.Height; changes.Clear(); minis.Clear();
             GW = (W + Tile - 1) / Tile; GH = (H + Tile - 1) / Tile; OutH = (int)Math.Round(H / Scale);
             MW = W / 2; MH = H / 2;
             cur = new byte[W * H * 4]; back = new byte[W * H * 4];
-            Gdi(cur); Seq++; SeqAll++;
+            snap = null; Gdi(cur); Seq++; SeqAll++;
         }
 
         void Gdi(byte[] into)
@@ -65,11 +73,20 @@ namespace Kestrel
 
         void Loop()
         {
-            Duplicator dup = null; double retry = 0;
+            Duplicator dup = null; double retry = 0; usedAt = Now;
             while (true)
             {
                 try
                 {
+                    if (holds == 0 && next == null && Now - usedAt > 15000 && Rest)
+                    {
+                        lock (nap) { if (holds != 0) continue; asleep = true; awake.Reset(); }
+                        if (dup != null) { dup.Dispose(); dup = null; } lock (gate) { minis.Clear(); snap = null; back = null; }
+                        System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce; GC.Collect();
+                        call.WaitOne(); usedAt = Now; retry = 0; back = new byte[W * H * 4];
+                        // 眠る前の画面と比べるので、眠っている間の変化も1回の変化として残る
+                        try { Gdi(back); Frames++; Compare(); } finally { asleep = false; awake.Set(); }
+                    }
                     if (next != null) { if (dup != null) { dup.Dispose(); dup = null; } retry = 0; lock (gate) { Size(next.Value); next = null; } switched.Set(); }
                     if (dup == null && Now >= retry)
                     {
@@ -114,7 +131,7 @@ namespace Kestrel
                     }
             lock (gate)
             {
-                var s = cur; cur = back; back = s;
+                var s = cur; cur = back; back = s; snap = null;
                 if (n == 0) return;
                 SeqAll++; changes.Add(new Change { T = t, Tiles = n, Box = new Rectangle(x0 * Tile, y0 * Tile, (x1 - x0 + 1) * Tile, (y1 - y0 + 1) * Tile) });
                 if (changes.Count > 2000) changes.RemoveRange(0, 500);
@@ -134,7 +151,8 @@ namespace Kestrel
             }
         }
 
-        public byte[] Snapshot() { lock (gate) { return (byte[])cur.Clone(); } }
+        // 画面が変わるまでは同じ写しを渡す。受け取った側は書き換えないこと
+        byte[] snap; public byte[] Snapshot() { lock (gate) { return snap ?? (snap = (byte[])cur.Clone()); } }
 
         // 窓の並びは映像より先に変わる。並びが変わった直後は前の並びの分も隠し、古い映像に写った別の窓を漏らさない
         class Cover { public double T; public string Sig; public List<Rectangle> R; }
@@ -146,7 +164,7 @@ namespace Kestrel
         }
         List<Rectangle> Veil()
         {
-            if (guard == null) lock (covers) if (guard == null) { guard = new Thread(() => { while (true) { try { Sample(); } catch { } Thread.Sleep(30); } }) { IsBackground = true, Priority = ThreadPriority.AboveNormal }; guard.Start(); }
+            if (guard == null) lock (covers) if (guard == null) { guard = new Thread(() => { while (true) { if (asleep) awake.Wait(); try { Sample(); } catch { } Thread.Sleep(30); } }) { IsBackground = true, Priority = ThreadPriority.AboveNormal }; guard.Start(); }
             Sample(); var l = new List<Rectangle>(); double from = Now - Lag;
             lock (covers) for (int i = covers.Count - 1; i >= 0; i--) { l.AddRange(covers[i].R); if (covers[i].T < from) break; }   // from の時点で有効だった並びまで
             return l;

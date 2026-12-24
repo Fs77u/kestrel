@@ -36,35 +36,114 @@ namespace Kestrel
             return l;
         }
         static int Diff(Color a, Color b) { return Math.Abs(a.R - b.R) + Math.Abs(a.G - b.G) + Math.Abs(a.B - b.B); }
-        byte[] Next(int ms, long after) { double t = Eye.Now; Thread.Sleep(ms); while (eye.Frames == after && Eye.Now - t < ms + 40) Thread.Sleep(1); return eye.Snapshot(); }
 
-        public List<Mover> Find(Rectangle area, int gap)
+        // 見つけた物を1つずつ追い続ける。同じ色と大きさの物が重なって離れても、進み方から元の番号に戻す
+        struct Dot { public double T, X, Y; public bool Hid; }
+        class Track { public int Id, No; public Color C; public int W, H; public double X, Y, Vx, Vy, T, Seen; public bool Hid, Mixed; public int N; public readonly List<Dot> Way = new List<Dot>(); }
+        readonly List<Track> tracks = new List<Track>(); readonly object gate = new object(); Thread worker; double wanted, began; Rectangle zone; int top, said;
+        public void Follow(Rectangle area)
         {
-            area.Intersect(new Rectangle(0, 0, eye.W, eye.H)); if (area.Width < 30 || area.Height < 30) return new List<Mover>();
-            var p0 = eye.Snapshot(); double t0 = Eye.Now; var p1 = Next(gap, eye.Frames); double t1 = Eye.Now; var a = Blobs(p0, p1, area); var b = Blobs(p1, p0, area); var l = new List<Mover>();
-            foreach (var m in b.OrderByDescending(x => x.Box.Width * x.Box.Height))
+            area.Intersect(new Rectangle(0, 0, eye.W, eye.H)); if (area.Width < 30 || area.Height < 30) return;
+            lock (gate)
             {
-                var from = a.Where(x => Diff(x.C, m.C) < 60 && x.Box.Width < m.Box.Width * 2 && m.Box.Width < x.Box.Width * 2).OrderBy(x => Math.Abs(x.Mid.X - m.Mid.X) + Math.Abs(x.Mid.Y - m.Mid.Y)).FirstOrDefault(); if (from == null) continue; a.Remove(from);
-                m.Vx = (m.Mid.X - from.Mid.X) / (t1 - t0) * 1000; m.Vy = (m.Mid.Y - from.Mid.Y) / (t1 - t0) * 1000; if (m.Speed < 12) continue; l.Add(m); if (l.Count >= 8) break;
+                wanted = Eye.Now; if (area != zone) { zone = area; tracks.Clear(); top = said = 0; began = Eye.Now; } if (worker != null) return; tracks.Clear(); top = said = 0; began = Eye.Now;
+                worker = new Thread(Work) { IsBackground = true, Name = "movers" }; worker.Start();
             }
+        }
+        void Work()
+        {
+            eye.Hold(true);
+            try
+            {
+                byte[] was = null; Rectangle z0 = Rectangle.Empty; double t0 = 0;
+                while (true)
+                {
+                    Rectangle z; lock (gate) { if (Eye.Now - wanted > 20000) { worker = null; return; } z = zone; }
+                    long f = eye.Frames; double s = Eye.Now; while (eye.Frames == f && Eye.Now - s < 60) Thread.Sleep(1);
+                    var now = eye.Snapshot(); double t = Eye.Now; if (was != null && was.Length == now.Length && z == z0 && !ReferenceEquals(was, now)) { var l = Blobs(now, was, z); lock (gate) if (z == zone) Step(l, t); } else if (z != z0) t0 = t;
+                    was = now; z0 = z; double rest = 30 - (Eye.Now - s); if (rest > 0) Thread.Sleep((int)rest);
+                }
+            }
+            catch (Exception e) { Log.W("動く物: " + e.Message); lock (gate) worker = null; }
+            finally { eye.Hold(false); }
+        }
+        static double Far(Track k, Mover m, double t) { double dt = (t - k.T) / 1000, x = k.X + k.Vx * dt - m.Mid.X, y = k.Y + k.Vy * dt - m.Mid.Y; return Math.Sqrt(x * x + y * y); }
+        static bool Like(Track k, Mover m) { return Diff(k.C, m.C) < 60 && m.Box.Width < k.W * 1.25 + 6 && m.Box.Height < k.H * 1.25 + 6 && m.Box.Width > k.W * 0.6 && m.Box.Height > k.H * 0.6; }
+        void Step(List<Mover> l, double t)
+        {
+            tracks.RemoveAll(k => t - k.Seen > (k.N < 6 ? 200 : 4000)); var free = new List<Mover>(l); var left = new List<Track>(tracks); var pairs = new List<KeyValuePair<double, KeyValuePair<Track, Mover>>>();
+            foreach (var k in tracks) foreach (var m in l) if (Like(k, m)) { double d = Far(k, m, t), v = Math.Sqrt(k.Vx * k.Vx + k.Vy * k.Vy); if (d < 24 + v * Math.Min(0.15, (t - k.T) / 1000) * 2.2) pairs.Add(new KeyValuePair<double, KeyValuePair<Track, Mover>>(d, new KeyValuePair<Track, Mover>(k, m))); }
+            var got = new List<KeyValuePair<Track, Mover>>();
+            foreach (var p in pairs.OrderBy(p => p.Key)) { var k = p.Value.Key; var m = p.Value.Value; if (!left.Contains(k) || !free.Contains(m)) continue; left.Remove(k); free.Remove(m); got.Add(p.Value); }
+            // 重なりから出てきた2つは、入れ替えても同じくらい合うなら区別が付かない
+            foreach (var a in got) foreach (var b in got) if (a.Key.Id < b.Key.Id && (a.Key.Hid || b.Key.Hid) && Like(a.Key, b.Value) && Like(b.Key, a.Value)) { double ok = Far(a.Key, a.Value, t) + Far(b.Key, b.Value, t), no = Far(a.Key, b.Value, t) + Far(b.Key, a.Value, t); if (no - ok < 14) a.Key.Mixed = b.Key.Mixed = true; }
+            foreach (var p in got) Put(p.Key, p.Value, t);
+            foreach (var k in left)
+            {
+                double dt = (t - k.T) / 1000; int x = (int)(k.X + k.Vx * dt), y = (int)(k.Y + k.Vy * dt);
+                // ほかの物と重なって1つに見えている間は、それまでの進み方で位置を進める
+                if (t - k.Seen < 4000 && (l.Any(m => Diff(k.C, m.C) < 60 && Rectangle.Inflate(m.Box, 8, 8).Contains(x, y)) || tracks.Any(o => o != k && Math.Abs(o.X - x) < (o.W + k.W) / 2 && Math.Abs(o.Y - y) < (o.H + k.H) / 2))) { k.X += k.Vx * dt; k.Y += k.Vy * dt; k.T = t; k.Hid = true; k.Way.Add(new Dot { T = t, X = k.X, Y = k.Y, Hid = true }); }
+            }
+            foreach (var m in free)
+            {
+                // 端から端へ飛んだ物は、見失った中で色と大きさが合う物が1つだけなら、その続きとみなす
+                var lost = left.Where(k => !k.Hid && k.N >= 6 && t - k.Seen > 60 && Diff(k.C, m.C) < 60 && Math.Abs(k.W - m.Box.Width) < k.W * 0.4 && Math.Abs(k.H - m.Box.Height) < k.H * 0.4).ToList();
+                if (lost.Count == 1) { var k = lost[0]; left.Remove(k); k.Way.Add(new Dot { T = t, Hid = true }); k.X = m.Mid.X; k.Y = m.Mid.Y; k.T = k.Seen = t; k.Way.Add(new Dot { T = t, X = k.X, Y = k.Y }); continue; }
+                if (tracks.Count < 12 && !tracks.Any(k => Diff(k.C, m.C) < 60 && Math.Abs(k.X - m.Mid.X) < k.W && Math.Abs(k.Y - m.Mid.Y) < k.H)) { var k = new Track { Id = ++top, C = m.C, W = m.Box.Width, H = m.Box.Height, X = m.Mid.X, Y = m.Mid.Y, T = t, Seen = t, N = 1 }; k.Way.Add(new Dot { T = t, X = k.X, Y = k.Y }); tracks.Add(k); }
+            }
+        }
+        void Put(Track k, Mover m, double t)
+        {
+            k.X = m.Mid.X; k.Y = m.Mid.Y; k.T = k.Seen = t; k.Hid = false; k.N++; if (k.N < 5) { k.W = Math.Max(k.W, m.Box.Width); k.H = Math.Max(k.H, m.Box.Height); } k.Way.Add(new Dot { T = t, X = k.X, Y = k.Y }); if (k.Way.Count > 700) k.Way.RemoveRange(0, 100);
+            int i = k.Way.Count - 1; while (i > 0 && !k.Way[i - 1].Hid && k.Way[i - 1].T > t - 130) i--; var o = k.Way[i]; if (t - o.T < 25) return; k.Vx = (k.X - o.X) / (t - o.T) * 1000; k.Vy = (k.Y - o.Y) / (t - o.T) * 1000;
+        }
+        // 速さや向きがはっきり変わった所で区切り、「260右へ → 208左へ(1.2秒前から)」のように並べる
+        class Leg { public double From, Vx, Vy; public int N; public double Speed { get { return Math.Sqrt(Vx * Vx + Vy * Vy); } } }
+        static List<Leg> Legs(Track k)
+        {
+            var l = new List<Leg>(); int i = 0; var w = k.Way;
+            while (i < w.Count)
+            {
+                if (w[i].Hid) { i++; continue; } int j = i; while (j + 1 < w.Count && !w[j + 1].Hid && w[j].T - w[i].T < 170) j++; double dt = w[j].T - w[i].T; if (dt < 100) { i = j + 1; continue; }
+                double vx = (w[j].X - w[i].X) / dt * 1000, vy = (w[j].Y - w[i].Y) / dt * 1000, sp = Math.Sqrt(vx * vx + vy * vy); var c = l.LastOrDefault();
+                if (c != null && Math.Sqrt((c.Vx - vx) * (c.Vx - vx) + (c.Vy - vy) * (c.Vy - vy)) < Math.Max(14, Math.Max(c.Speed, sp) * 0.13)) { c.Vx = (c.Vx * c.N + vx) / (c.N + 1); c.Vy = (c.Vy * c.N + vy) / (c.N + 1); c.N++; } else l.Add(new Leg { From = w[i].T, Vx = vx, Vy = vy, N = 1 });
+                i = j;
+            }
+            // 向きを変えた瞬間をまたいだ1区間は、本当の速さではないので捨てる
+            for (int n = l.Count - 2; n > 0; n--) if (l[n].N == 1) { l[n + 1].From = l[n].From; l.RemoveAt(n); }
             return l;
         }
         public string Report(Rectangle area)
         {
-            Last = Find(area, 130).OrderByDescending(m => m.Speed).ToList(); if (Last.Count == 0) return ""; double k = 1 / eye.Scale; for (int i = 0; i < Last.Count; i++) Last[i].Id = i + 1;
-            return "\n動く物(速い順。\"動く物1\" と指せば、押す瞬間の位置を狙う):" + string.Join("", Last.Select(m => string.Format("\n動く物{0} {1} 中心{2},{3} 大きさ{4}x{5} 速さ{6}/秒 {7}", m.Id, Name(m.C), (int)(m.Mid.X * k), (int)(m.Mid.Y * k), (int)(m.Box.Width * k), (int)(m.Box.Height * k), (int)(m.Speed * k), Way(m))));
+            Follow(area); while (Eye.Now - began < 260) Thread.Sleep(5);
+            lock (gate)
+            {
+                var seen = tracks.Where(k => k.N >= 4 && Eye.Now - k.Seen < 1500 && k.Vx * k.Vx + k.Vy * k.Vy > 144).OrderByDescending(k => k.Vx * k.Vx + k.Vy * k.Vy).Take(8).ToList();
+                foreach (var k in seen) if (k.No == 0) k.No = ++said;      // 初めて伝えるときに速い順で番号を付け、あとは変えない
+                Last = seen.Select(k => new Mover { Id = k.No, C = k.C, Vx = k.Vx, Vy = k.Vy, Box = new Rectangle((int)k.X - k.W / 2, (int)k.Y - k.H / 2, k.W, k.H) }).ToList(); if (Last.Count == 0) return ""; double z = 1 / eye.Scale, now = Eye.Now;
+                var sb = new System.Text.StringBuilder("\n動く物(\"動く物1\" と指せば、押す瞬間の位置を狙う。番号は同じ物を指し続け、速さが変わっても付け替わらない):");
+                foreach (var m in Last)
+                {
+                    var k = tracks.First(x => x.No == m.Id); sb.AppendFormat("\n動く物{0} {1} 中心{2},{3} 大きさ{4}x{5} 速さ{6}/秒 {7}", m.Id, Name(m.C), (int)(m.Mid.X * z), (int)(m.Mid.Y * z), (int)(m.Box.Width * z), (int)(m.Box.Height * z), (int)(m.Speed * z), Way(m)); if (m == Last[0] && Last.Count > 1) sb.Append(" [今いちばん速い]");
+                    if (k.Mixed) sb.Append(" (途中で同じ見た目の物と重なり、それより前の動きは不明)"); 
+                    else { var l = Legs(k); if (l.Count > 1) sb.Append(" 速さの移り変わり: " + string.Join(" → ", l.Skip(Math.Max(0, l.Count - 5)).Select(g => (int)(g.Speed * z) + Way(new Mover { Vx = g.Vx, Vy = g.Vy }) + "(" + ((now - g.From) / 1000).ToString("0.0") + "秒前から)"))); }
+                }
+                foreach (var k in tracks) if (k.Mixed) { k.Mixed = false; k.Way.Clear(); }
+                return sb.ToString();
+            }
         }
-        // 覚えた物を今の画面から探し直し、少し先の位置を返す
+        // 番号の物の、少し先の位置を返す。ほかの物と区別が付かなくなっていれば twin
         public Point? Aim(int id, Rectangle area, out bool twin)
         {
-            twin = false; int doubt = 0;
-            var w = Last.FirstOrDefault(m => m.Id == id); if (w == null) return null; double t0 = Eye.Now;
-            while (Eye.Now - t0 < 1200)
+            twin = false; Follow(area); double t0 = Eye.Now;
+            while (Eye.Now - t0 < 3500)
             {
-                double s = Eye.Now; var all = Find(area, 34).Where(m => Diff(m.C, w.C) < 70 && m.Box.Width < w.Box.Width * 1.8 && m.Box.Width > w.Box.Width * 0.5).OrderBy(m => Math.Abs(m.Speed - w.Speed)).ToList(); var hit = all.FirstOrDefault();
-                // 見分けの付かない相手がほかにもいるときは、速さがはっきり合う物が1つだけのときに限って狙う
-                if (hit != null && Last.Count(m => Diff(m.C, w.C) < 70 && m.Box.Width < w.Box.Width * 1.8 && m.Box.Width > w.Box.Width * 0.5) > 1 && (all.Count < 2 || Math.Abs(hit.Speed - w.Speed) > w.Speed * 0.25 || Math.Abs(all[1].Speed - w.Speed) < w.Speed * 0.25)) { if (++doubt > 5) { twin = true; return null; } continue; }
-                if (hit != null) { double lead = Math.Min(60, Eye.Now - s - 34 + 14) / 1000; return new Point((int)(hit.Mid.X + hit.Vx * lead), (int)(hit.Mid.Y + hit.Vy * lead)); }
+                lock (gate)
+                {
+                    var k = tracks.FirstOrDefault(x => x.No == id); if (k == null) return null; if (k.Mixed) { twin = true; return null; } double now = Eye.Now;
+                    if (!k.Hid && now - k.Seen < 90) { double lead = Math.Min(110, now - k.Seen + 14) / 1000; var p = new Point((int)(k.X + k.Vx * lead), (int)(k.Y + k.Vy * lead)); if (!tracks.Any(o => o != k && now - o.T < 400 && Math.Abs(o.X - p.X) < o.W / 2 + 8 && Math.Abs(o.Y - p.Y) < o.H / 2 + 8)) return p; }
+                }
+                Thread.Sleep(4);
             }
             return null;
         }

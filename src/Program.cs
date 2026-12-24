@@ -35,7 +35,7 @@ namespace Kestrel
             var eye = new Eye { Hidden = Guard.HiddenRects, Quiet = Guard.Quiet }; var reader = new Reader(eye);
             if (args.Contains("--movers")) { Ops.Only = "試験場"; Ops.ToTest(); var mv = new Movers(eye); var hw = Hand.External(); var ar = Native.Frame(hw); Thread.Sleep(500); bool tw; for (int i = 0; i < 10; i++) { Log.W("前面 " + Native.Title(hw) + " 動作中=" + eye.Flowing() + " 最後の変化" + (int)(Eye.Now - eye.LastChange) + "ms コマ" + eye.Frames); double q = Eye.Now; Log.W(mv.Report(ar) + " " + (int)(Eye.Now - q) + "ms"); if (mv.Last.Count > 0) { q = Eye.Now; var pt = mv.Aim(1, ar, out tw); Log.W("狙い " + pt + " " + (int)(Eye.Now - q) + "ms"); } Thread.Sleep(150); } return 0; }
             if (bench) return Bench(eye, reader);
-            var watch = new Watcher(); watch.Start(); var la = new Thread(Hand.LoadApps) { IsBackground = true }; la.SetApartmentState(ApartmentState.STA); la.Start();
+            eye.Rest = run == null; var watch = new Watcher(); watch.Start(); var la = new Thread(Hand.LoadApps) { IsBackground = true }; la.SetApartmentState(ApartmentState.STA); la.Start();
             var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             var ui = new Ui(args.Contains("--capturable")); var pilot = new Pilot(eye, reader, watch, ui, dir) { Model = opt("--model") ?? Convert.ToString(set["model"]) }; ui.P = pilot;
             Func<string> label = () => pilot.Model == "haiku" ? L.T("fast") : pilot.Model == "sonnet" ? L.T("exact") : pilot.Model;

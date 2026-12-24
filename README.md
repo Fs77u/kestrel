@@ -30,6 +30,8 @@ To use it from Claude Code, run this once with your own path, then open a new se
 claude mcp add --scope user kestrel -- C:\path\to\kestrel\kestrel.exe --mcp
 ```
 
+When nothing is using it, Kestrel stops watching the screen after 15 seconds and wakes when you give it a task.
+
 To quit, right-click the icon in the notification area. To remove Kestrel, run `claude mcp remove kestrel` if you added it, then delete the folder. It doesn't add itself to startup.
 
 ## Use
@@ -85,7 +87,7 @@ Measured on December 23, 2026, on one PC with purpose-built test pages. Each fig
 
 ## Limits
 
-It works on one monitor at a time and can't operate windows opened as administrator. It can click the wrong one when several moving objects share the same color and size. Background windows support only basic clicks, typing and scrolling. Source comments, tests and the instructions sent to Claude are in Japanese.
+It works on one monitor at a time and can't operate windows opened as administrator. When several moving objects share the same color and size, Kestrel follows each one separately, but it stops rather than guess if they overlap and it can't tell them apart afterwards. Background windows support only basic clicks, typing and scrolling. Source comments, tests and the instructions sent to Claude are in Japanese.
 
 ## Development
 

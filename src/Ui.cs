@@ -20,36 +20,8 @@ namespace Kestrel
         static readonly Brush Ao = Frozen(0x00, 0x90, 0xFF), Ai = Frozen(0x70, 0xB8, 0xFF), Sumi = Frozen(0x18, 0x19, 0x1B), Kami = Frozen(0xED, 0xEE, 0xF0);
         static Brush Frozen(byte r, byte g, byte b) { var x = new SolidColorBrush(Color.FromRgb(r, g, b)); x.Freeze(); return x; }
         // 形と余白は cmdk の Raycast テーマ(MIT)、色は Radix Colors の slateDark / blueDark(MIT)、アイコンは Lucide(ISC)を手本にした
-        const string BarXaml = @"
-<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TextElement.FontFamily='Segoe UI Variable Text, Segoe UI'>
- <Grid.Resources><Style TargetType='Button'><Setter Property='FontSize' Value='13'/><Setter Property='Height' Value='30'/><Setter Property='Background' Value='#212225'/><Setter Property='Foreground' Value='#B0B4BA'/><Setter Property='Cursor' Value='Hand'/><Setter Property='FocusVisualStyle' Value='{x:Null}'/><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='Button'>
-  <Border x:Name='b' Background='{TemplateBinding Background}' CornerRadius='7' Padding='11,0' BorderThickness='1.5' BorderBrush='Transparent'><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/></Border>
-  <ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='Opacity' Value='0.84'/></Trigger><Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='b' Property='BorderBrush' Value='#70B8FF'/></Trigger></ControlTemplate.Triggers>
- </ControlTemplate></Setter.Value></Setter></Style></Grid.Resources>
- <Border Margin='18' CornerRadius='18' Background='#18191B' IsHitTestVisible='False'><Border.Effect><DropShadowEffect BlurRadius='18' ShadowDepth='4' Direction='270' Opacity='0.45' Color='Black'/></Border.Effect></Border>
- <Border Margin='18' CornerRadius='18' Background='#18191B' BorderThickness='1' Padding='16,0,10,0'><Border.BorderBrush><LinearGradientBrush StartPoint='0,0' EndPoint='1,0'><GradientStop Color='#363A3F' Offset='0.2'/><GradientStop Color='#777B84' Offset='0.52'/><GradientStop Color='#363A3F' Offset='0.8'/></LinearGradientBrush></Border.BorderBrush>
- <Grid><Grid.RowDefinitions><RowDefinition Height='Auto'/><RowDefinition Height='50'/></Grid.RowDefinitions>
-  <Border x:Name='Ask' Visibility='Collapsed' BorderBrush='#2E3135' BorderThickness='0,0,0,1' Margin='-16,0,-10,0' Padding='18,12,10,12'><Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width='Auto'/></Grid.ColumnDefinitions>
-   <TextBlock x:Name='AskText' Foreground='#EDEEF0' FontSize='14' LineHeight='21' TextWrapping='Wrap' VerticalAlignment='Center' Margin='0,0,16,0'/>
-   <StackPanel Grid.Column='1' Orientation='Horizontal' VerticalAlignment='Center'>
-    <Button x:Name='No'/><Button x:Name='Yes' Background='#EDEEF0' Foreground='#18191B' Margin='6,0,0,0'/>
-   </StackPanel></Grid></Border>
-  <Grid Grid.Row='1'><Grid.ColumnDefinitions><ColumnDefinition Width='28'/><ColumnDefinition/><ColumnDefinition Width='Auto'/><ColumnDefinition Width='Auto'/><ColumnDefinition Width='Auto'/><ColumnDefinition Width='Auto'/></Grid.ColumnDefinitions>
-   <Path x:Name='Dot' Data='M13.97 15.76a3 3 0 0 1 1.8-1.8l5.71-2.08a1 1 0 0 0-.1-1.8l-17-7a1 1 0 0 0-1.3 1.3l7 17a1 1 0 0 0 1.86-.04z' Stroke='#777B84' StrokeThickness='1.5' StrokeLineJoin='Round' Fill='Transparent' VerticalAlignment='Center' HorizontalAlignment='Left' Width='17' Height='17' Stretch='Uniform'/>
-   <TextBlock x:Name='Hint' Grid.Column='1' TextTrimming='CharacterEllipsis' Foreground='#777B84' FontSize='15' VerticalAlignment='Center' Margin='6,0,0,0' IsHitTestVisible='False'/>
-   <TextBox x:Name='Box' Grid.Column='1' Background='Transparent' BorderThickness='0' Foreground='#EDEEF0' CaretBrush='#EDEEF0' SelectionBrush='#2870BD' FontSize='15' VerticalContentAlignment='Center' Margin='2,0,0,0'/>
-   <TextBlock x:Name='Stat' Grid.Column='2' Foreground='#777B84' FontSize='12.5' VerticalAlignment='Center' Margin='10,0'/>
-   <Button x:Name='Mode' VerticalAlignment='Center' Grid.Column='3'><StackPanel Orientation='Horizontal'><Path Data='M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z' Stroke='#B0B4BA' StrokeThickness='1.5' StrokeLineJoin='Round' Width='11' Height='13' Stretch='Uniform' VerticalAlignment='Center' Margin='0,0,6,0'/><TextBlock x:Name='ModeText' VerticalAlignment='Center'/></StackPanel></Button>
-   <Button x:Name='Halt' Grid.Column='4' Foreground='#EDEEF0' Background='#2E3135' Visibility='Collapsed' VerticalAlignment='Center' Margin='6,0,0,0'><StackPanel Orientation='Horizontal'><Rectangle Width='9' Height='9' RadiusX='2' RadiusY='2' Fill='#EDEEF0' VerticalAlignment='Center' Margin='0,0,7,0'/><TextBlock x:Name='HaltText' VerticalAlignment='Center'/><Border BorderBrush='#5A6169' BorderThickness='1' CornerRadius='4' Padding='4,0,4,1' Margin='8,0,0,0' VerticalAlignment='Center'><TextBlock Text='Esc' FontSize='11' Foreground='#B0B4BA'/></Border></StackPanel></Button>
-   <Button x:Name='Lang' Grid.Column='5' VerticalAlignment='Center' Margin='6,0,0,0'><StackPanel Orientation='Horizontal'><TextBlock x:Name='LangText' VerticalAlignment='Center'/><Path Data='M0 0l4 4 4-4' Stroke='#B0B4BA' StrokeThickness='1.5' Width='8' Height='5' VerticalAlignment='Center' Margin='6,1,0,0'/></StackPanel></Button>
-  </Grid></Grid></Border>
-</Grid>";
-        const string MenuXaml = @"
-<ContextMenu xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' Foreground='#EDEEF0' FontSize='13.5'>
- <ContextMenu.Template><ControlTemplate TargetType='ContextMenu'><Border Background='#212225' BorderBrush='#43484E' BorderThickness='1' CornerRadius='10' Padding='5'><StackPanel IsItemsHost='True'/></Border></ControlTemplate></ContextMenu.Template>
- <ContextMenu.Resources><Style TargetType='MenuItem'><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='MenuItem'><Border x:Name='b' CornerRadius='6' Padding='10,7,18,7' Background='Transparent'><StackPanel Orientation='Horizontal'><Path x:Name='c' Data='M0 4l3 3 6-7' Stroke='#70B8FF' StrokeThickness='1.8' Width='10' Height='8' Margin='0,0,9,0' VerticalAlignment='Center' Visibility='Hidden'/><ContentPresenter ContentSource='Header'/></StackPanel></Border>
-  <ControlTemplate.Triggers><Trigger Property='IsHighlighted' Value='True'><Setter TargetName='b' Property='Background' Value='#363A3F'/></Trigger><Trigger Property='IsChecked' Value='True'><Setter TargetName='c' Property='Visibility' Value='Visible'/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style></ContextMenu.Resources>
-</ContextMenu>";
+        static readonly string BarXaml = Texts.Get("bar.xaml");
+        static readonly string MenuXaml = Texts.Get("menu.xaml");
         const double Rim = 18;   // 影のための余白
 
         public Window Bar, Over; Canvas ink; Border slip; TextBlock slipText; Polyline trail; readonly List<UIElement> marks = new List<UIElement>();

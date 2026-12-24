@@ -5,7 +5,7 @@ p.stdout.setEncoding('utf8');p.stdout.on('data',d=>{b+=d;let i;while((i=b.indexO
 const rpc=(method,params)=>new Promise(r=>{w.set(++id,r);p.stdin.write(JSON.stringify({jsonrpc:'2.0',id,method,params})+'\n')});
 export const call=async(name,a={},quiet)=>{const t=Date.now(),r=await rpc('tools/call',{name,arguments:a});const c=r.result?.content||[{type:'text',text:JSON.stringify(r)}];const im=c.filter(x=>x.type==='image');im.forEach((x,i)=>fs.writeFileSync(`work/t${i}.jpg`,Buffer.from(x.data,'base64')));const text=c.filter(x=>x.type==='text').map(x=>x.text).join('\n');console.log(`▶ ${name} ${Date.now()-t}ms ${r.result?.isError?'[エラー] ':''}画像${im.length} ${quiet?text.slice(0,quiet):text}`);return {text,err:r.result?.isError,im}};
 const init=await rpc('initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'claude-code'}});p.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
-if(process.argv[2]!=='deal')await call('agree',{understanding:'試験場の中だけで、試験の操作をします',irreversible:[]});
+if(process.argv[2]!=='deal')await call('agree',{understanding:'試験場の中だけで、試験の操作をします',irreversible:process.argv[2]==='reflex'?['送信: 試験場の送信ボタン']:[]});
 const T={
  async deal(){const no=[['key','ctrl+a']];await call('act',{steps:no,view:'none'});await call('look',{});await call('agree',{understanding:'x',irreversible:['掃除: 部屋']});await call('agree',{understanding:'試験場の中だけで、送信まで行います',irreversible:['送信: 試験の内容']});await call('act',{steps:[['focus','試験場 合意'],['click','送信']],view:'none'});await call('act',{steps:[['click','削除']],view:'none'});await call('act',{steps:[['fill','メモ','続き']]},300)},
  async basic(){console.log(JSON.stringify(init.result).slice(0,160));const l=await rpc('tools/list');console.log('道具',l.result.tools.map(t=>t.name).join(' '),JSON.stringify(l.result).length,'字');
@@ -19,5 +19,9 @@ const T={
  async page(){await call('look',{window:'試験場'},300);fs.copyFileSync('work/t0.jpg','work/page0.jpg');await call('act',{steps:[['focus','試験場'],['wait',1]]},500);fs.copyFileSync('work/t0.jpg','work/page1.jpg')},
  async reflex(){await call('act',{steps:[['focus','試験場']]},60);await call('reflex',{rules:[{if:[{color:'#ffd700',in:[280,130,760,330],min:200}],do:['click','match'],cooldown:400}],max:8,ms:8000},200)},
  async recipe(){await call('act',{steps:[['focus','試験場']]},60);await call('recipe',{do:'save',name:'試験登録',steps:[['focus','試験場'],['fill','氏名','{名前}'],['click','登録']]});await call('recipe',{do:'run',name:'試験登録',with:{名前:'再生 花子'}},200);await call('recipe',{do:'delete',name:'試験登録'});await call('task',{goal:'試験場の備考欄に「任せた」と入れて登録ボタンを押して'})},
+ // 休止の試験: 眠っている間に変わった所を、起きたときに見落とさないか
+ // 動く的を20回押し、当たった数とずれを題名で報告させる
+ async aim(){for(let i=0;i<20;i++){if(i%5==0)await call('look',{full:true},i?1:500);await call('act',{steps:[['click','動く物'+(i%3+1)]],view:'none'},90)}await call('look',{},120)},
+ async nap(){await call('look',{},300);await new Promise(r=>setTimeout(r,20000));await call('look',{},900);await call('look',{},300)},
 };
 await T[process.argv[2]]();p.stdin.end();setTimeout(()=>process.exit(),300);

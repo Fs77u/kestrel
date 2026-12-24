@@ -49,7 +49,7 @@ namespace Kestrel
         public static string AppName(IntPtr h) { string k = AppKey(h), n; return k.StartsWith("store:") ? k.Substring(6) : Friendly.TryGetValue(k, out n) ? n : k; }
         static bool Taskbar(IntPtr h) { string c = Native.Class(h); return c == "Shell_TrayWnd" || c == "Shell_SecondaryTrayWnd"; }
         public bool Shown(IntPtr h) { if (Off(h)) return false; return Grants == null || Grants.Contains(AppKey(h)); }
-        public void Limit(bool on) { bool lim = on && (Grants != null || Only != null); Guard.Shown = lim ? (Func<IntPtr, bool>)(h => Shown(h)) : null; Reader.Drop(); Reader.Allowed = lim ? (Func<IntPtr, bool>)(h => Shown(h)) : null; }
+        bool held; public void Limit(bool on) { if (on != held) { held = on; Eye.Hold(on); } bool lim = on && (Grants != null || Only != null); Guard.Shown = lim ? (Func<IntPtr, bool>)(h => Shown(h)) : null; Reader.Drop(); Reader.Allowed = lim ? (Func<IntPtr, bool>)(h => Shown(h)) : null; }
         public void Gate(IntPtr h)
         {
             if (Off(h) && !(h != IntPtr.Zero && Hand.IsOwn(h))) { Log.W("試験の対象外の窓: " + Native.ProcName(h) + " " + Native.Class(h)); throw new Refused("試験の対象ではない窓なので触れない"); }
@@ -171,8 +171,9 @@ namespace Kestrel
                 var add = items.Where(i => !told.ContainsKey(i.Id)).ToList(); var gone = told.Values.Where(i => !now.ContainsKey(i.Id)).ToList();
                 var mod = items.Where(i => told.ContainsKey(i.Id) && Differs(told[i.Id], i)).ToList();
                 if (add.Count + gone.Count + mod.Count == 0) sb.Append("\n部品の変化なし(前の番号のまま使える)");
-                if (add.Count > 0) sb.Append("\n増えた部品:\n").Append(Reader.Describe(add)); if (mod.Count > 0) sb.Append("\n変わった部品:\n").Append(Reader.Describe(mod));
-                if (gone.Count > 0) sb.Append("\n消えた部品: ").Append(string.Join(", ", gone.Take(40).Select(i => i.Id + " " + i.Name))); if (items.Count <= 70) sb.Append("\nいまの部品すべて:\n").Append(Reader.Describe(items)); else sb.Append("\nほかの部品は前の番号のまま");
+                bool every = items.Count <= 70; Func<List<Item>, string> brief = l => every ? " " + string.Join(", ", l.Take(40).Select(i => i.Id + " " + i.Name)) : "\n" + Reader.Describe(l);
+                if (add.Count > 0) sb.Append("\n増えた部品:").Append(brief(add)); if (mod.Count > 0) sb.Append("\n変わった部品:").Append(brief(mod));
+                if (gone.Count > 0) sb.Append("\n消えた部品: ").Append(string.Join(", ", gone.Take(40).Select(i => i.Id + " " + i.Name))); if (every) sb.Append("\nいまの部品すべて:\n").Append(Reader.Describe(items)); else sb.Append("\nほかの部品は前の番号のまま");
             }
             told = now; loose = false; v.Text = sb.ToString();
             Log.W(string.Format("見る {0:0}ms 部品{1}({2:0}ms) {3}", Eye.Now - t, items.Count, Reader.ItemsMs, full ? "全体" : any ? "変化のみ " + Box(area) : "変化なし")); return v;
@@ -213,7 +214,7 @@ namespace Kestrel
                 return new Hit { P = it.Center, Name = it.Name, Kind = it.Kind, Secret = it.Secret, Box = it.Box, El = it.El };
             }
             string s = t as string; if (string.IsNullOrEmpty(s)) throw new OpError("対象が読めない");
-            var mv = Regex.Match(s, @"^動く物\s*(\d)$"); if (mv.Success) { bool twin; var at = Moves.Aim(int.Parse(mv.Groups[1].Value), Front(), out twin); if (twin) throw new OpError("同じ色と大きさの動く物が複数あり、番号の相手がどれか確かめられない。まだ押していない。見分けが付かないなら、当てずっぽうで押さずに利用者へ知らせる"); if (at == null) throw new OpError("その動く物はもう見えない"); return new Hit { P = at.Value, Box = new Rectangle(at.Value.X - 20, at.Value.Y - 20, 40, 40) }; }
+            var mv = Regex.Match(s, @"^動く物\s*(\d+)$"); if (mv.Success) { bool twin; var at = Moves.Aim(int.Parse(mv.Groups[1].Value), Front(), out twin); if (twin) throw new OpError("同じ色と大きさの動く物が複数あり、番号の相手がどれか確かめられない。まだ押していない。見分けが付かないなら、当てずっぽうで押さずに利用者へ知らせる"); if (at == null) throw new OpError("その動く物はもう見えない"); return new Hit { P = at.Value, Box = new Rectangle(at.Value.X - 20, at.Value.Y - 20, 40, 40) }; }
             double t0 = Eye.Now; long ocrSeq = -1;
             while (true)
             {
@@ -280,7 +281,7 @@ namespace Kestrel
                             // 名前の無い物が当たったときは、背景を大まかに返しただけのことがある。実際に重ねてみて指の形になれば、押せる
                             if (by == "手前の画面") { Hand.Glide(h.P, Halt); for (int k = 0; k < 6 && by != null && !Halt(); k++) { Thread.Sleep(20); if (Native.HandCursor()) { by = null; Log.W("  重なり: カーソルが指の形なので押せる"); } } }
                             if (by != null) throw new OpError("「" + h.Name + "」は手前の物(" + by + ")に隠れていて押せない。先に手前の物を閉じる"); }
-                        bool moving = h.Name == null && (Arr(A(1)) != null || S(1).StartsWith("動く物")) && Eye.Now - Eye.LastChange < 80; if (!moving) Hand.Glide(h.P, Halt); if (Halt()) return null; if (pushes) Still(true); actAt = Eye.Now;
+                        bool moving = h.Name == null && (Arr(A(1)) != null || S(1).StartsWith("動く物")) && Eye.Now - Eye.LastChange < 80; if (!moving) Hand.Glide(h.P, Halt); if (Halt()) return null; if (pushes) Still(true); if (moving) { h = Find(A(1), 3500); GateAt(h.P); } actAt = Eye.Now;      // 確かめている間にも動くので、押す瞬間に狙い直す
                         object was = how == "" && mods == "" && h.El != null ? Reader.Picked(h.El) : null; if (mods == "") Hand.Click(h.P, how); else Hand.With(mods, () => Hand.Click(h.P, how));
                         if (was != null) for (int k = 0; k < 2; k++)
                         {
@@ -339,7 +340,7 @@ namespace Kestrel
                 case "when": return When(A(1) as Dictionary<string, object>);
                 case "reflex": Front1(); return new Reflex(this).Run(A(1) as Dictionary<string, object>);
                 case "wait": { double t = Eye.Now, ms = Math.Min(100, Math.Max(0, D(1, 1))) * 1000; while (Eye.Now - t < ms && !Halt()) Thread.Sleep(5); return null; }
-                case "watch": { double t = Eye.Now, ms = Math.Min(20, Math.Max(0.3, D(1, 2))) * 1000; while (Eye.Now - t < ms && !Halt()) Thread.Sleep(10); return null; }
+                case "watch": { Moves.Follow(Front()); double t = Eye.Now, ms = Math.Min(20, Math.Max(0.3, D(1, 2))) * 1000; while (Eye.Now - t < ms && !Halt()) Thread.Sleep(10); return null; }
                 case "zoom": { var z = RealBox(A(1)); int zh = Math.Max(80, Math.Min(900, 1280 * z.Height / z.Width)); Extra.Add(new Shot { Label = "拡大図 " + Box(z), Jpg = Eye.Jpeg(Eye.Snapshot(), z, 1280, zh) }); return null; }
                 case "shot": Eye.Settle(60, 600, Halt); Extra.Add(new Shot { Label = "途中の画面", Jpg = Eye.Jpeg(Eye.Snapshot(), Whole, Eye.OutW, Eye.OutH) }); return null;
                 case "clip":

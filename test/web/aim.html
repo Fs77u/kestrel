@@ -1,0 +1,5 @@
+<!doctype html><meta charset="utf-8"><title>試験場 的</title><!-- 同じ色の玉3つ。押した位置と、いちばん近い玉の中心とのずれを数える -->
+<canvas id="c" width="900" height="500" style="border:1px solid #888"></canvas><script>
+const g=c.getContext('2d'),b=[[80,150],[230,260],[380,390]],t0=performance.now();let P=[],hit=0,n=0,sum=0,mx=0;
+(function f(){const s=(performance.now()-t0)/1000;g.clearRect(0,0,900,500);P=b.map(([y,v])=>{const L=780,z=(s*v)%(2*L),x=60+(z<L?z:2*L-z);g.fillStyle='#d33';g.beginPath();g.arc(x,y,24,0,7);g.fill();return[x,y]});requestAnimationFrame(f)})();
+c.onclick=e=>{const d=Math.min(...P.map(p=>Math.hypot(p[0]-e.offsetX,p[1]-e.offsetY)));n++;if(d<24)hit++;sum+=d;mx=Math.max(mx,d);document.title=`試験場 的 ${hit}/${n} 平均${(sum/n).toFixed(1)}px 最大${mx.toFixed(1)}px`}</script>
