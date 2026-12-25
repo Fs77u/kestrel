@@ -1,6 +1,6 @@
 # Kestrel
 
-[English](README.md) | **日本語** | [紹介ページ](https://fs77u.github.io/kestrel/?lang=ja)
+[English](README.md) | **日本語** | [紹介ページ](https://fs77u.github.io/kestrel/?lang=ja) | [ダウンロード](https://github.com/Fs77u/kestrel/releases/latest)
 
 テキストで頼むと、ClaudeがWindowsを操作するアプリです。始める前にどう解釈したかを見せ、合意したら最後まで進めます。
 
@@ -30,9 +30,11 @@ flowchart LR
 
 **必要な物**は、64ビット版のWindows(試したのはWindows 11だけ)と、ログイン済みの[Claude Code](https://code.claude.com/docs)です。APIキーはいりません。Claudeプランの利用枠を使います。
 
-### 1. 作って起動する
+### 1. 入手して起動する
 
-完成品の配布はしていません。Windowsに付属する.NET Framework 4の`csc.exe`で作ります。作る間に何かをダウンロードすることはありません。
+[リリース](https://github.com/Fs77u/kestrel/releases/latest)から`kestrel.zip`をダウンロードし、これからも置いておくフォルダに展開して、`kestrel.exe`を開きます。署名の無いファイルなので、初回はWindowsの警告が出ることがあります。
+
+自分で作る場合は、次のコマンドを使います。Windowsに付属する.NET Framework 4の`csc.exe`で作り、作る間に何かをダウンロードすることはありません。
 
 ```powershell
 git clone https://github.com/Fs77u/kestrel
@@ -87,7 +89,7 @@ claude mcp add --scope user kestrel -- C:\path\to\kestrel\kestrel.exe --mcp
 
 Claude Codeの質問に答えるたびに、フックが質問と返事を同じPCのKestrelに渡します。Kestrelは、自分の解釈と一字一句同じ質問への返事だけを使い、ほかは捨てます。質問には1日以内なら答えられます。質問の途中でKestrelが再起動しても、同じ解釈なら、届いた返事を1回だけ使います。外部には送りません。
 
-ClaudeデスクトップアプリのCodeタブでも使えます。PCの電源を入れ、Claudeを開いておいてください。チャットの質問に答えてから結果が返るまでを、電卓の計算で確かめました。
+ClaudeデスクトップアプリのCodeタブでも使えます。PCの電源を入れ、Claudeを開いておいてください。電卓の計算で、スマホから「進める」を押し、答えがチャットに返るところまで確かめました。
 
 ### 終了と削除
 

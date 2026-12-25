@@ -1,6 +1,6 @@
 # Kestrel
 
-**English** | [日本語](README.ja.md) | [Overview page](https://fs77u.github.io/kestrel/)
+**English** | [日本語](README.ja.md) | [Overview page](https://fs77u.github.io/kestrel/) | [Download](https://github.com/Fs77u/kestrel/releases/latest)
 
 Type what you want, and Claude operates your Windows PC. Kestrel shows you how it understood the request first; once you agree, it works through to the end.
 
@@ -30,9 +30,11 @@ You are asked once, before anything is touched. Steps that can't be undone, such
 
 **You need** 64-bit Windows (tested on Windows 11 only) and [Claude Code](https://code.claude.com/docs), signed in. No API key is needed; it uses your Claude plan's allowance.
 
-### 1. Build and start it
+### 1. Get it and start it
 
-There is no ready-made download. The build uses `csc.exe` from .NET Framework 4, which comes with Windows, and downloads nothing.
+Download `kestrel.zip` from [Releases](https://github.com/Fs77u/kestrel/releases/latest), unzip it to a folder you'll keep, and open `kestrel.exe`. The file isn't signed, so Windows may show a warning the first time.
+
+If you'd rather build it yourself, use the commands below. The build uses `csc.exe` from .NET Framework 4, which comes with Windows, and downloads nothing.
 
 ```powershell
 git clone https://github.com/Fs77u/kestrel
@@ -87,7 +89,7 @@ With this hook, Claude Code asks you to approve the plan as a question in the ch
 
 Each time you answer any question in Claude Code, the hook hands it to Kestrel on the same PC. Kestrel uses it only if the question is its own plan, word for word, and drops the rest. You can answer for up to a day. If Kestrel restarts while a question is waiting, your answer still works once, and only for the same plan. Nothing is sent elsewhere.
 
-This also works in the Code tab of the Claude desktop app. Your PC has to be on with Claude open. We checked it from the question in chat to the finished result with a calculation in Calculator.
+This also works in the Code tab of the Claude desktop app. Your PC has to be on with Claude open. We tested it with a calculation in Calculator: the plan was approved on a phone, and the answer came back to the chat.
 
 ### Quit or remove
 
