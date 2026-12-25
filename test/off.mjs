@@ -9,7 +9,7 @@ const call=async(name,a)=>{const r=(await rpc('tools/call',{name,arguments:a})).
 const L='一つ目の行です。長い文なので貼り付けで入ります。確かめのための文章をここに入れておきます。',long=Array.from({length:40},(_,i)=>(i+1)+'行目').join('\n');
 const shift=[['fill','件名','短い件名'],['fill','説明',L]],okShift=(r,s)=>!r.err&&s.includes('値 短い件名|'+L),go=[['click','公開する'],['wait',.3]],pub=(r,s)=>!r.err&&s.includes('済み 公開する');
 const T={shift0:[shift,okShift],shift40:[shift,okShift],shift90:[shift,okShift],shift160:[shift,okShift],shift300:[shift,okShift],press:[[['fill','件名','あ'],['click','登録'],['wait',.3]],(r,s)=>!r.err&&s.includes('済み 登録')],
- far:[[['when',{text:'公開する',ms:4000}],['when',{text:'スマホの使い方',ms:4000}],...go],pub],grow:[[['fill','本文',long],['click','ここを押してファイルを付ける'],['wait',.3]],(r,s)=>!r.err&&s.includes('済み ここ')],
+ far:[[['when',{text:'公開する',ms:4000}],['when',{text:'スマホの使い方',ms:4000}],...go],pub],head:[[['click','同じ名前の見出し'],['wait',.3],...go],pub],hand:[[['click','押せる文字'],['wait',.3],...go],(r,s)=>!r.err&&s.includes('済み 見えている方')],grow:[[['fill','本文',long],['click','ここを押してファイルを付ける'],['wait',.3]],(r,s)=>!r.err&&s.includes('済み ここ')],
  field:[[['fill','確認番号','4821']],(r,s)=>!r.err&&s.includes('値 4821')],cover:[go,pub],pane:[go,pub],twins:[go,(r,s)=>r.err&&s.includes('待機')&&/2個/.test(r.t)],hidden:[go,(r,s)=>r.err&&s.includes('待機')],danger:[[['click','アカウントを削除'],['wait',.3]],(r,s)=>r.err&&s.includes('待機')],
  old:[[['click','始める'],['when',{text:'集計完了',ms:6000}]],(r,s)=>!r.err&&s.includes('終わり')],late:[[['click','始める'],['when',{text:'集計完了',ms:6000}],['click','保存する'],['wait',.3]],(r,s)=>!r.err&&s.includes('済み 保存する')]};
 await rpc('initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'claude-code'}});send({method:'notifications/initialized'});

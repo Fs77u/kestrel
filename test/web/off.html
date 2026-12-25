@@ -8,6 +8,8 @@ const S={
  shift(ms){const a=box('件名'),b=box('説明','textarea');add(H('h1','ずれる欄'),a,b,btn('登録',show));let done=0;a.addEventListener('input',()=>{if(done++)return;setTimeout(()=>{const x=H('p','注意: 件名は短くします');x.style.cssText='height:66px;margin:0';a.before(x)},ms)})},
  press(){const a=box('件名');add(H('h1','ずれるボタン'),a,btn('中止',()=>say('× 中止')),btn('登録'));let n=0;a.addEventListener('input',()=>{if(n++)return;for(const ms of[90,260])setTimeout(()=>{const x=H('p','注意');x.style.cssText='height:42px;margin:0';a.before(x)},ms)})},
  far(){add(H('h1','長いページ'),gap(),H('h2','スマホの使い方'),btn('公開する'),gap())},
+ head(){add(H('h1','同じ名前の見出し'),H('h2','公開する'),gap(),btn('公開する'),gap())},
+ hand(){const p=H('p','公開する');p.style.cursor='pointer';p.onclick=()=>say('済み 見えている方');add(H('h1','押せる文字'),p,gap(),btn('公開する',()=>say('× 外の方')),gap())},
  grow(){add(H('h1','伸びる欄'),box('本文','textarea'),btn('ここを押してファイルを付ける'))},
  field(){add(H('h1','下の欄'),gap(),box('確認番号'),gap())},
  cover(){const b=d.createElement('div');b.className='bar';b.style.top=0;b.textContent='上の帯';const c=b.cloneNode();c.style.top='';c.style.bottom=0;c.textContent='下の帯';const p=H('h1','帯のあるページ');p.style.marginTop='150px';add(b,c,p,gap(),btn('公開する'),gap())},

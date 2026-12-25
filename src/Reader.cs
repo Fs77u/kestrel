@@ -421,6 +421,12 @@ namespace Kestrel
             catch { return null; }
         }
         public static Rectangle BoxOf(System.Windows.Rect r) { return r.IsEmpty || double.IsInfinity(r.X) ? Rectangle.Empty : new Rectangle((int)r.X - Eye.Org.X, (int)r.Y - Eye.Org.Y, (int)r.Width, (int)r.Height); }
+        // いま入力を受け取る物に、文字を入れられるか。見出しやボタン、書き換えられないページそのものなら false
+        public bool Writable()
+        {
+            var f = Focused(); if (f == null || f.El == null) return true; string k = f.Kind.Substring(f.Kind.LastIndexOf('.') + 1); if (k == "Edit" || k == "ComboBox" || k == "Spinner") return true; if (k == "Button" || k == "Hyperlink" || k == "Text" || k == "Image" || k == "TabItem") return false; if (k != "Document") return true;
+            try { var t = Task.Run(() => { object p; return !f.El.TryGetCurrentPattern(ValuePattern.Pattern, out p) || !((ValuePattern)p).Current.IsReadOnly; }); return !t.Wait(250) || t.Result; } catch { return true; }
+        }
         public Item Focused()
         {
             try

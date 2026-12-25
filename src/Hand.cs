@@ -195,10 +195,10 @@ namespace Kestrel
         }
         public static string Open(string what)
         {
-            IntPtr before = Native.GetForegroundWindow(), back = IntPtr.Zero; var had = new HashSet<IntPtr>(Reader.Wins()); string w = what.Trim(), t1 = Native.Title(before); bool url = Regex.IsMatch(w, @"^https?://[^\s""]+$", RegexOptions.IgnoreCase), tab = url && Browsers.IsMatch(Native.ProcName(before));
+            IntPtr before = Native.GetForegroundWindow(), back = IntPtr.Zero; var had = new HashSet<IntPtr>(Reader.Wins()); string w = what.Trim(), leaf = null, t1 = Native.Title(before); bool url = Regex.IsMatch(w, @"^https?://[^\s""]+$", RegexOptions.IgnoreCase), tab = url && Browsers.IsMatch(Native.ProcName(before));
             if (url) Process.Start(new ProcessStartInfo(w) { UseShellExecute = true });
             else if (Page.IsMatch(w)) { string k, app; if (!Resolve(w, out k, out app)) app = "設定"; Process.Start(new ProcessStartInfo(w) { UseShellExecute = true }); w = app; if (Native.Title(before) == app) { Thread.Sleep(120); return w; } }
-            else if (w.Length > 2 && w[1] == ':' && Directory.Exists(w)) Process.Start("explorer.exe", "\"" + w.TrimEnd('\\') + "\"");
+            else if (w.Length > 2 && w[1] == ':' && Directory.Exists(w)) { leaf = Path.GetFileName(w.TrimEnd('\\')); Process.Start("explorer.exe", "\"" + w.TrimEnd('\\') + "\""); }
             else
             {
                 for (int i = 0; apps == null && i < 100; i++) Thread.Sleep(30);
@@ -211,14 +211,14 @@ namespace Kestrel
             while (Eye.Now - t0 < 6000) { var h = Native.GetForegroundWindow(); if (h != before && h != IntPtr.Zero && !IsOwn(h) && Native.Title(h) != "") { if (url) Titled(h); return w; }
                 if (tab && h == before && (Native.Title(h) != t1 || Eye.Now - t0 > 1500)) { Titled(h); return w; } Thread.Sleep(10);      // もう前にあるブラウザには新しいタブで開くので、窓は入れ替わらない
                 // 管理者権限のアプリなどが前面を離さないと、開いた窓は後ろに出る。名前の合う窓があれば、こちらで前に出す
-                if (Eye.Now - t0 > 700 && Eye.Now - tried > 500) { tried = Eye.Now; back = Reader.Wins().FirstOrDefault(x => x != before && !IsOwn(x) && (had.Contains(x) ? Native.Title(x) == w || Native.Title(x).EndsWith(" - " + w) : Native.Title(x).Contains(w))); if (back != IntPtr.Zero && Activate(back)) { Log.W("  後ろに開いた窓を前に出した"); return w; } } }
+                if (Eye.Now - t0 > 700 && Eye.Now - tried > 500) { tried = Eye.Now; back = leaf != null ? Reader.Wins().Where(x => x != before && Native.Class(x) == "CabinetWClass" && (Native.Title(x) == leaf || Native.Title(x).StartsWith(leaf + " - ") || leaf == "" && !had.Contains(x))).OrderBy(x => had.Contains(x)).FirstOrDefault() : Reader.Wins().FirstOrDefault(x => x != before && !IsOwn(x) && (had.Contains(x) ? Native.Title(x) == w || Native.Title(x).EndsWith(" - " + w) : Native.Title(x).Contains(w))); if (back != IntPtr.Zero && Activate(back)) { Log.W("  後ろに開いた窓を前に出した"); return w; } } }
             if (back != IntPtr.Zero) throw new OpError("「" + w + "」は開いたが、前面に出せない。「" + Native.ProcName(Native.GetForegroundWindow()) + "」が前面を離さない。管理者権限のアプリなら、利用者に、ほかの窓を一度クリックしてもらう");
             return w;
         }
         public static void Focus(string title)
         {
             string n = title.ToLowerInvariant();
-            foreach (var h in Reader.Wins()) if (!IsOwn(h) && Native.Title(h).ToLowerInvariant().Contains(n)) { if (Activate(h)) return; throw new OpError("前面に出せない: " + title + "。「" + Native.ProcName(Native.GetForegroundWindow()) + "」が前面を離さない。管理者権限のアプリなら、こちらからは動かせない。利用者に、ほかの窓を一度クリックしてもらう"); }
+            foreach (var h in Reader.Wins().OrderBy(x => { string t = Native.Title(x).ToLowerInvariant(); return t == n || t.StartsWith(n + " - ") ? 0 : 1; })) if (!IsOwn(h) && Native.Title(h).ToLowerInvariant().Contains(n)) { if (Activate(h)) return; throw new OpError("前面に出せない: " + title + "。「" + Native.ProcName(Native.GetForegroundWindow()) + "」が前面を離さない。管理者権限のアプリなら、こちらからは動かせない。利用者に、ほかの窓を一度クリックしてもらう"); }
             throw new OpError("窓がない: " + title);
         }
     }
