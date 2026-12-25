@@ -351,6 +351,8 @@ namespace Kestrel
         public bool Spinning(Rectangle a) { int n; lock (gate) { double t = Now - 450; n = changes.Count(c => c.T > t && c.Tiles <= 3 && a.IntersectsWith(c.Box)); } return n >= 2 && Flat(a) > 0.8; }
         public bool Beyond(double since, Rectangle r) { lock (gate) for (int i = changes.Count - 1; i >= 0 && changes[i].T >= since; i--) if (!r.Contains(changes[i].Box)) return true; return false; }
         public string Recent(double since) { lock (gate) return string.Join(" ", changes.Where(c => c.T >= since).Select(c => (int)(c.T - since) + ":" + c.Tiles + "[" + c.Box.X + "," + c.Box.Y + "," + c.Box.Width + "," + c.Box.Height + "]").Take(40)); }
+        // その部品のまわりごと変わった最後の時刻。部品だけの色の変化は数えない。なければ 0
+        public double Around(double since, Rectangle r) { var near = r; near.Inflate(4, 4); var wide = r; wide.Inflate(48, 48); lock (gate) for (int i = changes.Count - 1; i >= 0 && changes[i].T > since; i--) if (changes[i].Box.IntersectsWith(near) && !wide.Contains(changes[i].Box)) return changes[i].T; return 0; }
         public Change ChangedSince(double since, Rectangle area)
         {
             lock (gate)

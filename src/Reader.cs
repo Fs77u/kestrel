@@ -75,7 +75,9 @@ namespace Kestrel
         List<Item> ScanReady(IntPtr fg)
         {
             var l = Scan(fg); if (!Native.Class(fg).StartsWith("Chrome_WidgetWin") || awake.Contains(fg)) return l;
-            int n0 = l.Count; for (int i = 0; i < 4; i++) { Thread.Sleep(80); l = Scan(fg); if (l.Count > n0 + 2) { Thread.Sleep(60); l = Scan(fg); break; } }
+            // 開いたばかりのブラウザは、窓の一覧を読まれただけでは中身を知らせてこない。入力中の部品と、窓の中央にある部品を尋ねると作り始める
+            if (!l.Any(i => i.Kind == "doc")) { Focused(); var f = Native.Frame(fg); if (f.Width > 80) At(new Point(f.X + f.Width / 2, f.Y + f.Height / 2)); }
+            int n0 = l.Count; for (int i = 0; i < 4 || i < 14 && !l.Any(x => x.Kind == "doc"); i++) { Thread.Sleep(80); l = Scan(fg); if (l.Count > n0 + 2) { Thread.Sleep(60); l = Scan(fg); break; } }
             lock (awake) awake.Add(fg); return l;
         }
         public List<Item> ScanWindow(IntPtr h) { return Scan(h, true); }
@@ -333,6 +335,29 @@ namespace Kestrel
             });
             return t.Wait(800) ? best : null;
         }
+        // 画面の外にあるが、送れば見える物。名前がぴったり同じ物だけを返す
+        public List<Item> Far(IntPtr fg, string want, int ms)
+        {
+            string n = Norm(want); if (n.Length < 2 || Allowed != null && !Allowed(fg)) return new List<Item>(); double t0 = Eye.Now;
+            var t = Task.Run(() =>
+            {
+                var l = new List<Item>(); var cr = new CacheRequest { TreeScope = TreeScope.Element, AutomationElementMode = AutomationElementMode.Full }; foreach (var p in new[] { AutomationElement.NameProperty, AutomationElement.ControlTypeProperty, AutomationElement.BoundingRectangleProperty, AutomationElement.IsEnabledProperty, AutomationElement.IsPasswordProperty, AutomationElement.RuntimeIdProperty }) cr.Add(p);
+                // 大きなページでは部品が何千もある。名前で絞ってから受け取る。一覧で「…」と省いた長い名前だけは、全部を見る
+                var which = want.EndsWith("…") ? Hidden : new AndCondition(new PropertyCondition(AutomationElement.NameProperty, want.Trim(), PropertyConditionFlags.IgnoreCase), Hidden);
+                try
+                {
+                    using (cr.Activate()) foreach (AutomationElement e in AutomationElement.FromHandle(fg).FindAll(TreeScope.Subtree, which))
+                    {
+                        var c = e.Cached; var b = BoxOf(c.BoundingRectangle); if (!c.IsEnabled || c.IsPassword || b.Width < 3 || b.Height < 3 || Norm(c.Name) != n && Norm(Clean(c.Name, 60)) != n) continue;
+                        var id = e.GetCachedPropertyValue(AutomationElement.RuntimeIdProperty, true) as int[]; l.Add(new Item { Kind = c.ControlType == ControlType.Text ? "text" : KindOf(c.ControlType), Name = Clean(c.Name, 60), Box = b, El = e, Key = id == null ? null : string.Join(".", id) });
+                    }
+                }
+                catch (Exception e) { Log.W("  画面の外: " + e.Message); }
+                return l;
+            });
+            var res = t.Wait(ms) ? t.Result : new List<Item>(); if (res.Count > 0 || Eye.Now - t0 > 150) Log.W(string.Format("  画面の外を探す {0:0}ms {1}個", Eye.Now - t0, res.Count)); return res;
+        }
+        static readonly Condition Hidden = new AndCondition(new PropertyCondition(AutomationElement.IsOffscreenProperty, true), new OrCondition(Kinds.Keys.Concat(new[] { ControlType.Text }).Select(k => (Condition)new PropertyCondition(AutomationElement.ControlTypeProperty, k)).ToArray()));
         // 範囲の中の文章と、その場所
         public List<KeyValuePair<string, Rectangle>> Lines(IntPtr fg, Rectangle a)
         {

@@ -1,0 +1,21 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><title>試験場 準備</title>
+<style>body{font:16px sans-serif;margin:0;padding:20px 40px}input,textarea,button{font:inherit;display:block;margin:0 0 14px;padding:8px}input,textarea{width:600px}textarea{field-sizing:content;min-height:80px}.gap{height:1800px;background:linear-gradient(#eef,#fee)}.bar{position:fixed;left:0;right:0;height:130px;background:#234;color:#fff}#pane{height:300px;overflow:auto;border:1px solid #888}</style>
+<body><script>
+// 画面の外にある物と、直前に位置がずれる欄の試験場。結果は窓の題名に出る
+const t=new URLSearchParams(location.search).get('t'),d=document,B=d.body,say=s=>{d.title='試験場 '+s},btn=(n,f)=>{const b=d.createElement('button');b.textContent=n;b.onclick=f||(()=>say('済み '+n));return b},gap=()=>{const g=d.createElement('div');g.className='gap';return g},add=(...x)=>B.append(...x),box=(n,k='input')=>{const e=d.createElement(k);e.setAttribute('aria-label',n);e.oninput=show;return e},H=(n,s)=>{const h=d.createElement(n);h.textContent=s;return h};
+const show=()=>say('値 '+[...d.querySelectorAll('input,textarea')].map(e=>e.value.replace(/\s+/g,'')).join('|'));
+const S={
+ shift(ms){const a=box('件名'),b=box('説明','textarea');add(H('h1','ずれる欄'),a,b,btn('登録',show));let done=0;a.addEventListener('input',()=>{if(done++)return;setTimeout(()=>{const x=H('p','注意: 件名は短くします');x.style.cssText='height:66px;margin:0';a.before(x)},ms)})},
+ press(){const a=box('件名');add(H('h1','ずれるボタン'),a,btn('中止',()=>say('× 中止')),btn('登録'));let n=0;a.addEventListener('input',()=>{if(n++)return;for(const ms of[90,260])setTimeout(()=>{const x=H('p','注意');x.style.cssText='height:42px;margin:0';a.before(x)},ms)})},
+ far(){add(H('h1','長いページ'),gap(),H('h2','スマホの使い方'),btn('公開する'),gap())},
+ grow(){add(H('h1','伸びる欄'),box('本文','textarea'),btn('ここを押してファイルを付ける'))},
+ field(){add(H('h1','下の欄'),gap(),box('確認番号'),gap())},
+ cover(){const b=d.createElement('div');b.className='bar';b.style.top=0;b.textContent='上の帯';const c=b.cloneNode();c.style.top='';c.style.bottom=0;c.textContent='下の帯';const p=H('h1','帯のあるページ');p.style.marginTop='150px';add(b,c,p,gap(),btn('公開する'),gap())},
+ pane(){const p=d.createElement('div');p.id='pane';p.append(gap(),btn('公開する'),gap());add(H('h1','中で送る欄'),p)},
+ twins(){add(H('h1','同じ名前'),gap(),btn('公開する',()=>say('× 1つ目')),btn('公開する',()=>say('× 2つ目')),gap())},
+ hidden(){const a=btn('公開する',()=>say('× 隠れた物'));a.style.display='none';const b=btn('公開する',()=>say('× 隠れた物'));b.style.visibility='hidden';add(H('h1','隠れた物'),a,gap(),b,gap())},
+ danger(){add(H('h1','消すボタン'),gap(),btn('アカウントを削除',()=>say('× 消した')),gap())},
+ old(){add(H('h1','前からある文字'),btn('始める',()=>{say('始めた');setTimeout(()=>{add(H('p','a'));const x=H('h2','集計完了');B.firstChild.after(x);say('終わり')},2500)}),gap(),H('h2','集計完了'),gap())},
+ late(){add(H('h1','後から出る'),btn('始める',()=>say('始めた')||setTimeout(()=>add(H('h2','集計完了'),btn('保存する')),1200)),gap())}};
+S[t.replace(/\d+/,'')](+(t.match(/\d+/)||0));say('待機');
+</script></html>

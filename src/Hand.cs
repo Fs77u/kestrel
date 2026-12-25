@@ -186,10 +186,17 @@ namespace Kestrel
             for (int i = 0; apps == null && i < 100; i++) Thread.Sleep(30); string n = w.ToLowerInvariant(), al; if (Alias.TryGetValue(n, out al) && !(apps ?? new List<KeyValuePair<string, string>>()).Any(a => a.Key.ToLowerInvariant() == n)) n = al;
             var hit = (apps ?? new List<KeyValuePair<string, string>>()).Where(a => a.Key.ToLowerInvariant().Contains(n)).OrderBy(a => a.Key.Length).FirstOrDefault(); if (hit.Key == null) return false; key = hit.Value; name = hit.Key; return true;
         }
+        static readonly Regex Browsers = new Regex("^(chrome|msedge|firefox|brave|vivaldi|opera)$");
+        // ページの題名が付くまで待つ。題名がアドレスや「無題」の間は、まだ中身が届いていない
+        static void Titled(IntPtr h)
+        {
+            double t = Eye.Now, since = t; string was = null; while (Eye.Now - t < 4000 && Native.GetForegroundWindow() == h) { string now = Native.Title(h), p = Regex.Replace(now, @"\s[-–—]\s(Google Chrome|Chrome|Brave|Vivaldi|Opera|Mozilla Firefox|([^-–—]+[-–—]\s*)?Microsoft\W*Edge)$", "").Trim(); if (now != was) { was = now; since = Eye.Now; }
+                if (Eye.Now - since > 60 && p != "" && !Regex.IsMatch(p, @"^(無題|Untitled|新しいタブ|New Tab|about:blank|読み込み中.*|Loading.*|(https?://)?[\w-]+(\.[\w-]+)+(:\d+)?([/?#]\S*)?)$", RegexOptions.IgnoreCase)) return; Thread.Sleep(10); }
+        }
         public static string Open(string what)
         {
-            IntPtr before = Native.GetForegroundWindow(), back = IntPtr.Zero; var had = new HashSet<IntPtr>(Reader.Wins()); string w = what.Trim();
-            if (Regex.IsMatch(w, @"^https?://[^\s""]+$", RegexOptions.IgnoreCase)) Process.Start(new ProcessStartInfo(w) { UseShellExecute = true });
+            IntPtr before = Native.GetForegroundWindow(), back = IntPtr.Zero; var had = new HashSet<IntPtr>(Reader.Wins()); string w = what.Trim(), t1 = Native.Title(before); bool url = Regex.IsMatch(w, @"^https?://[^\s""]+$", RegexOptions.IgnoreCase), tab = url && Browsers.IsMatch(Native.ProcName(before));
+            if (url) Process.Start(new ProcessStartInfo(w) { UseShellExecute = true });
             else if (Page.IsMatch(w)) { string k, app; if (!Resolve(w, out k, out app)) app = "設定"; Process.Start(new ProcessStartInfo(w) { UseShellExecute = true }); w = app; if (Native.Title(before) == app) { Thread.Sleep(120); return w; } }
             else if (w.Length > 2 && w[1] == ':' && Directory.Exists(w)) Process.Start("explorer.exe", "\"" + w.TrimEnd('\\') + "\"");
             else
@@ -201,7 +208,8 @@ namespace Kestrel
                 Process.Start("explorer.exe", "\"shell:AppsFolder\\" + hit[0].Value + "\""); w = hit[0].Key;
             }
             double t0 = Eye.Now, tried = 0;
-            while (Eye.Now - t0 < 6000) { var h = Native.GetForegroundWindow(); if (h != before && h != IntPtr.Zero && !IsOwn(h) && Native.Title(h) != "") return w; Thread.Sleep(10);
+            while (Eye.Now - t0 < 6000) { var h = Native.GetForegroundWindow(); if (h != before && h != IntPtr.Zero && !IsOwn(h) && Native.Title(h) != "") { if (url) Titled(h); return w; }
+                if (tab && h == before && (Native.Title(h) != t1 || Eye.Now - t0 > 1500)) { Titled(h); return w; } Thread.Sleep(10);      // もう前にあるブラウザには新しいタブで開くので、窓は入れ替わらない
                 // 管理者権限のアプリなどが前面を離さないと、開いた窓は後ろに出る。名前の合う窓があれば、こちらで前に出す
                 if (Eye.Now - t0 > 700 && Eye.Now - tried > 500) { tried = Eye.Now; back = Reader.Wins().FirstOrDefault(x => x != before && !IsOwn(x) && (had.Contains(x) ? Native.Title(x) == w || Native.Title(x).EndsWith(" - " + w) : Native.Title(x).Contains(w))); if (back != IntPtr.Zero && Activate(back)) { Log.W("  後ろに開いた窓を前に出した"); return w; } } }
             if (back != IntPtr.Zero) throw new OpError("「" + w + "」は開いたが、前面に出せない。「" + Native.ProcName(Native.GetForegroundWindow()) + "」が前面を離さない。管理者権限のアプリなら、利用者に、ほかの窓を一度クリックしてもらう");

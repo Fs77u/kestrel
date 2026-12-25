@@ -162,7 +162,7 @@ namespace Kestrel
                         object ci; string who = ps.TryGetValue("clientInfo", out ci) && ci is Dictionary<string, object> && ((Dictionary<string, object>)ci).ContainsKey("name") ? Convert.ToString(((Dictionary<string, object>)ci)["name"]) : ""; o.Who = who.IndexOf("code", StringComparison.OrdinalIgnoreCase) >= 0 ? "Claude Code" : "Claude"; if (o.Who == "Claude Code" || who.StartsWith("local-agent-mode", StringComparison.OrdinalIgnoreCase)) o.ByChat = Hooked;      // デスクトップアプリの Code タブは、道具をアプリ経由の別名でつなぐことがある
                         Log.W("相手: " + who);
                         if (ps.TryGetValue("capabilities", out v) && v is Dictionary<string, object> && ((Dictionary<string, object>)v).ContainsKey("elicitation")) o.Abroad = Ask;
-                        reply(O("protocolVersion", ps.TryGetValue("protocolVersion", out v) ? v : "2025-06-18", "capabilities", O("tools", O()), "serverInfo", O("name", "kestrel", "title", "Kestrel", "version", "2.0.0"), "instructions", Intro)); break;
+                        reply(O("protocolVersion", ps.TryGetValue("protocolVersion", out v) ? v : "2025-06-18", "capabilities", O("tools", O()), "serverInfo", O("name", "kestrel", "title", "Kestrel", "version", "2.0.1"), "instructions", Intro)); break;
                     case "ping": reply(O()); break;
                     case "kestrel/answer": reply(O("ok", FromClaude(io) && Mcp.Heard(ps))); break;
                     case "tools/list": reply(O("tools", Tools)); break;
